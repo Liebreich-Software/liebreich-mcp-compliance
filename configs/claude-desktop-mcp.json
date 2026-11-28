@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "liebreich-compliance": {
+      "url": "https://mcp.apify.com/?actors=liebreich-software/vendorpulse-nis2-dora-supplier-kyb-audit,liebreich-software/barrierpulse-wcag-bfsg-accessibility-auditor,liebreich-software/vatpulse-eu-vies-vat-lei-kyb-verifier,liebreich-software/secpulse-cve-epss-cisa-kev-enricher,liebreich-software/domaintrust-b2b-security-rdap-mcp,liebreich-software/imprintpulse-dach-impressum-extractor,liebreich-software/tenderpulse-eu-dach-procurement-ai,liebreich-software/atspulse-multi-ats-hiring-signals",
+      "headers": {
+        "Authorization": "Bearer YOUR_APIFY_TOKEN"
+      }
+    }
+  }
+}
