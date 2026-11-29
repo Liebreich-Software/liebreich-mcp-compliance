@@ -1,0 +1,15 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      liebreichApiKey:
+        type: string
+        title: Optional Liebreich Pro API Key (lb_live_...)
+        description: Optional Bearer key from €19 Prepaid Wallet (500 Pro calls) or €49/mo API Pro. Leave blank for free 8 req/min demo tier.
+  commandFunction: |-
+    (config) => ({
+      command: "node",
+      args: ["bin/liebreich.mjs", "mcp"],
+      env: config.liebreichApiKey ? { LIEBREICH_API_KEY: config.liebreichApiKey } : {}
+    })
