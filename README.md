@@ -7,7 +7,7 @@
 
 Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, **Ed25519 proof verifier**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
 
-Replace \$15,000/yr Clearbit/Apollo waterfalls and manual EU compliance audits with **12 deterministic primary-source tools** — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time = 500 Pro calls, never expires)**.
+Deterministic public-source B2B enrichment & EU compliance with **12 primary-source tools** — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time = 500 Pro calls, never expires)**.
 
 ---
 
@@ -78,7 +78,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 | # | Tool Name | What It Does |
 |---|---|---|
-| 1 | **`enrich_b2b_company`** | Global B2B company profile, 75+ web/DNS/TLS tech stack, mail provider, GLEIF LEI & EU VIES VAT, executives/B2B contacts, plus live open roles & buyer-intent signals across Greenhouse, Lever, Ashby & SmartRecruiters. |
+| 1 | **`enrich_b2b_company`** | Global B2B company profile, up to 75 web/DNS/TLS tech fingerprints (typical sites return 5–20), mail provider, GLEIF LEI & EU VIES VAT, executives/B2B contacts, plus live open roles & hiring signals across Greenhouse, Lever, Ashby & SmartRecruiters. |
 | 2 | **`audit_gdpr_dsgvo_trackers`** | EU GDPR / German DSGVO & § 25 TDDDG pre-consent `Set-Cookie`, remote Google Fonts / Typekit IP leaks, eager US trackers, CMP & legal links. |
 | 3 | **`audit_bfsg_accessibility`** | 26-rule WCAG 2.2 AA, EN 301 549 & European Accessibility Act / German § 14 BFSG auditor with contrast math & HTML remediation snippets. |
 | 4 | **`validate_erechnung_xml`** | German/EU XRechnung 3.0 (UBL 2.1 / CII) & ZUGFeRD / Factur-X EN 16931 XML validator (BR-DE, IBAN Mod-97, `BR-CO-15`, XXE-safe RAM-only). |
@@ -98,8 +98,8 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 | Tier | Rate Limit | Contacts, Roles & HTML Fixes | Price |
 |---|---:|---|---|
 | **Free Public Tier** (Zero signup) | `8 req/min` | Full scores + first 2 fixes + preview contacts/roles | **€0** |
-| **Prepaid Agent & Dev Wallet** (`agent-credits-19`) | **`120 req/min`** | **100% unmasked & unlocked** · `500` Pro calls (`€0.038/call`) · **never expires** | **€19 one-time** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=agent-credits-19)) |
-| **Unlimited Monthly API Pro** (`api-pro-49`) | **`120 req/min`** | **100% unmasked & unlocked** · unlimited monthly calls | **€49 / month** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=api-pro-49)) |
+| **Prepaid Agent & Dev Wallet** (`agent-credits-19`) | **`120 req/min`** | **Full unmasked contacts, roles & HTML fixes** · `500` Pro calls (`€0.038/call`) · **never expires** | **€19 one-time** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=agent-credits-19)) |
+| **Unlimited Monthly API Pro** (`api-pro-49`) | **`120 req/min`** | **Full unmasked contacts, roles & HTML fixes** · unlimited monthly calls | **€49 / month** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=api-pro-49)) |
 
 Machine-readable discovery manifests:
 - **OpenAPI 3.1:** <https://liebreichsoftware.com/openapi.json>
