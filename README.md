@@ -39,7 +39,7 @@ claude mcp add --transport http liebreich https://liebreichsoftware.com/mcp
   "mcpServers": {
     "liebreich": {
       "command": "npx",
-      "args": ["-y", "github:Liebreich-Software/liebreich-mcp-compliance", "mcp"],
+      "args": ["-y", "liebreich-mcp-compliance", "mcp"],
       "env": {
         "LIEBREICH_API_KEY": ""
       }
