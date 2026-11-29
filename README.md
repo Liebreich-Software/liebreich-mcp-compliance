@@ -52,23 +52,23 @@ claude mcp add --transport http liebreich https://liebreichsoftware.com/mcp
 
 ```bash
 # Global B2B Company, Tech-Stack, Contacts & Live ATS Hiring-Intent Enricher
-npx -y github:Liebreich-Software/liebreich-mcp-compliance enrich stripe.com
+npx -y liebreich-mcp-compliance enrich stripe.com
 
 # 4-Pillar 360° EU Website Legal & Security Audit (GDPR + WCAG/BFSG + Imprint + Cyber)
-npx -y github:Liebreich-Software/liebreich-mcp-compliance audit https://example.com
+npx -y liebreich-mcp-compliance audit https://example.com
 
 # 4-Layer NIS2 (§ 30 BSIG) & EU DORA Supplier KYB Dossier
-npx -y github:Liebreich-Software/liebreich-mcp-compliance nis2 deutsche-boerse.com
+npx -y liebreich-mcp-compliance nis2 deutsche-boerse.com
 
 # Validate local XRechnung 3.0 / ZUGFeRD (EN 16931) XML or PDF strictly in RAM
-npx -y github:Liebreich-Software/liebreich-mcp-compliance erechnung ./invoice.xml
+npx -y liebreich-mcp-compliance erechnung ./invoice.xml
 
 # Cryptographically verify any signed Liebreich JSON report (online OR offline via node:crypto + JWKS)
-npx -y github:Liebreich-Software/liebreich-mcp-compliance audit https://example.com --json > report.json
-npx -y github:Liebreich-Software/liebreich-mcp-compliance verify ./report.json --offline
+npx -y liebreich-mcp-compliance audit https://example.com --json > report.json
+npx -y liebreich-mcp-compliance verify ./report.json --offline
 
 # Provision a €19 Prepaid Wallet (500 Pro calls, 120 req/min, never expires) right in your terminal
-npx -y github:Liebreich-Software/liebreich-mcp-compliance wallet
+npx -y liebreich-mcp-compliance wallet
 ```
 
 Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
