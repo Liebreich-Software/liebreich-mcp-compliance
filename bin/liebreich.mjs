@@ -1,27 +1,33 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI & Stdio MCP Bridge (v1.3.0)
+ * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.1)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance enrich stripe.com
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance audit https://example.com
+ *   npx -y github:Liebreich-Software/liebreich-mcp-compliance verify ./report.json [--offline]
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance nis2 deutsche-boerse.com
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance erechnung ./invoice.xml
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance wallet
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance mcp   (stdio JSON-RPC bridge)
  */
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import readline from "node:readline";
 
+const VERSION = "1.3.1";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
+const ATTESTATION_PREFIX = "liebreich-attestation-v1";
+const SIGNING_SPEC = "liebreich-attestation-v1\\n<kid>\\n<issuedAtIso>\\n<payloadSha256>";
+const DEFAULT_JWKS_URL = `${BASE_URL}/.well-known/jwks.json`;
 
 function buildHeaders(contentType = "application/json") {
   const headers = {
     "Content-Type": contentType,
     "Accept": "application/json",
-    "User-Agent": "liebreich-cli/1.3.0 (+https://liebreichsoftware.com/agents/)",
+    "User-Agent": `liebreich-cli/${VERSION} (+https://liebreichsoftware.com/agents/)`,
   };
   if (API_KEY) {
     headers["Authorization"] = `Bearer ${API_KEY}`;
@@ -29,10 +35,12 @@ function buildHeaders(contentType = "application/json") {
   return headers;
 }
 
-async function postJson(path, body) {
+async function postJson(path, body, { includeAuth = true } = {}) {
+  const headers = buildHeaders("application/json");
+  if (!includeAuth) delete headers["Authorization"];
   const res = await fetch(`${BASE_URL}${path}`, {
     method: "POST",
-    headers: buildHeaders("application/json"),
+    headers,
     body: JSON.stringify(body),
   });
   const remaining = res.headers.get("x-liebreich-credits-remaining");
@@ -44,6 +52,140 @@ async function postJson(path, body) {
     data = { raw: text };
   }
   return { ok: res.ok, status: res.status, data, remaining };
+}
+
+function canonicalizeValue(value) {
+  if (value === null || typeof value === "boolean" || typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new Error("Non-finite number cannot be canonically serialized");
+    }
+    return Object.is(value, -0) ? 0 : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeValue(item));
+  }
+  if (typeof value === "object") {
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      out[key] = canonicalizeValue(value[key]);
+    }
+    return out;
+  }
+  throw new Error(`Unsupported canonical value type: ${typeof value}`);
+}
+
+function canonicalPayloadBytes(doc) {
+  const stripped = {};
+  for (const key of Object.keys(doc)) {
+    if (key !== "proof" && key !== "cached") {
+      stripped[key] = doc[key];
+    }
+  }
+  const normalized = canonicalizeValue(stripped);
+  return Buffer.from(JSON.stringify(normalized), "utf8");
+}
+
+function b64urlToBuffer(str) {
+  if (typeof str !== "string" || !str || !/^[A-Za-z0-9\-_=]+$/.test(str)) {
+    throw new Error("invalid_base64url");
+  }
+  const norm = str.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = "=".repeat((4 - (norm.length % 4)) % 4);
+  return Buffer.from(norm + pad, "base64");
+}
+
+function verifyAttestationOffline(doc, jwks) {
+  const tool = typeof doc?.tool === "string" ? doc.tool : null;
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
+    return { valid: false, status: "INVALID_PROOF", reason: "invalid_payload", tool, verifiedOffline: true };
+  }
+  let computedSha;
+  try {
+    computedSha = crypto.createHash("sha256").update(canonicalPayloadBytes(doc)).digest("hex");
+  } catch {
+    return { valid: false, status: "INVALID_PROOF", reason: "non_canonical_payload", tool, verifiedOffline: true };
+  }
+
+  const proof = doc.proof;
+  if (!proof || typeof proof !== "object" || Array.isArray(proof)) {
+    return {
+      valid: false,
+      status: "INVALID_PROOF",
+      reason: "missing_proof",
+      tool,
+      computedPayloadSha256: computedSha,
+      hashMatch: false,
+      signatureValid: false,
+      jwksUrl: DEFAULT_JWKS_URL,
+      signingSpec: SIGNING_SPEC,
+      verifiedOffline: true,
+    };
+  }
+
+  const { alg, kid, issuedAtIso, payloadSha256, signatureB64u } = proof;
+  const base = {
+    valid: false,
+    status: "INVALID_PROOF",
+    reason: null,
+    alg: typeof alg === "string" ? alg : null,
+    kid: typeof kid === "string" ? kid : null,
+    issuedAtIso: typeof issuedAtIso === "string" ? issuedAtIso : null,
+    tool,
+    expectedPayloadSha256: typeof payloadSha256 === "string" ? payloadSha256 : null,
+    computedPayloadSha256: computedSha,
+    hashMatch: false,
+    signatureValid: false,
+    jwksUrl: typeof proof.jwksUrl === "string" ? proof.jwksUrl : DEFAULT_JWKS_URL,
+    signingSpec: SIGNING_SPEC,
+    verifiedOffline: true,
+  };
+
+  if (alg !== "Ed25519") {
+    return { ...base, reason: "unsupported_alg" };
+  }
+  if (
+    typeof kid !== "string" || !kid.trim() ||
+    typeof issuedAtIso !== "string" || !issuedAtIso.trim() ||
+    typeof payloadSha256 !== "string" || !/^[0-9a-f]{64}$/.test(payloadSha256) ||
+    typeof signatureB64u !== "string" || !signatureB64u.trim()
+  ) {
+    return { ...base, reason: "malformed_proof" };
+  }
+
+  const hashMatch = crypto.timingSafeEqual(Buffer.from(computedSha, "utf8"), Buffer.from(payloadSha256, "utf8"));
+  base.hashMatch = hashMatch;
+
+  const keys = Array.isArray(jwks?.keys) ? jwks.keys : [];
+  const jwk = keys.find((k) => k && k.kty === "OKP" && k.crv === "Ed25519" && k.kid === kid && typeof k.x === "string");
+  if (!jwk) {
+    return { ...base, status: "UNKNOWN_KEY", reason: "unknown_kid" };
+  }
+
+  let sigBytes;
+  let pubKey;
+  try {
+    sigBytes = b64urlToBuffer(signatureB64u);
+    if (sigBytes.length !== 64) throw new Error("bad_sig_len");
+    pubKey = crypto.createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: jwk.x }, format: "jwk" });
+  } catch {
+    return { ...base, status: "TAMPERED", reason: "invalid_signature" };
+  }
+
+  const sigInput = Buffer.from(`${ATTESTATION_PREFIX}\n${kid}\n${issuedAtIso}\n${computedSha}`, "utf8");
+  const sigValid = crypto.verify(null, sigInput, pubKey, sigBytes);
+  base.signatureValid = sigValid;
+
+  if (hashMatch && sigValid) {
+    return { ...base, valid: true, status: "VALID", reason: null };
+  }
+  return {
+    ...base,
+    status: "TAMPERED",
+    reason: hashMatch ? "invalid_signature" : "payload_hash_mismatch",
+  };
 }
 
 async function runStdioMcpBridge() {
@@ -87,7 +229,7 @@ async function runStdioMcpBridge() {
 }
 
 function printHelp() {
-  console.log(`Liebreich Software CLI & MCP Bridge (v1.3.0)
+  console.log(`Liebreich Software CLI, Ed25519 Verifier & MCP Bridge (v${VERSION})
 Deterministic Global B2B Enrichment & EU Compliance Engines
 
 Usage:
@@ -100,12 +242,15 @@ Usage:
   liebreich vat <vat-or-lei>             Official EU Commission VIES VAT & GLEIF v1 ISO-17442 LEI verification
   liebreich cve <CVE-ID>                 CISA KEV + FIRST EPSS + NIST NVD deterministic SLA patch triage
   liebreich erechnung <file.xml|pdf>     XRechnung 3.0 (UBL/CII) & ZUGFeRD EN 16931 validation in RAM
+  liebreich verify <file.json|->         Verify Ed25519 proof-carrying JSON report (--offline / --jwks <path> for local crypto)
   liebreich wallet [product_id]          Start 1-tap Stripe checkout (default: agent-credits-19 = €19 / 500 Pro calls)
   liebreich claim <session> <token>      Claim live lb_live_... API key after 1-tap Stripe payment
   liebreich mcp                          Run stdio JSON-RPC 2.0 MCP bridge to ${BASE_URL}/mcp
 
 Flags:
   --json                                 Output full raw JSON payload
+  --offline                              For 'verify': verify Ed25519 signature strictly locally via JWKS (node:crypto)
+  --jwks <path>                          For 'verify': local jwks.json file for air-gapped verification
   -h, --help                             Show this help message
 
 Environment:
@@ -130,6 +275,9 @@ function printSummary(cmd, data, remaining) {
     if ((c.emails || []).length) {
       console.log(`  Emails           : ${c.emails.join(", ")}`);
     }
+    if (data.proof && typeof data.proof === "object") {
+      console.log(`  Ed25519 Proof    : kid=${data.proof.kid} | sha256=${String(data.proof.payloadSha256 || "").slice(0, 16)}...`);
+    }
     if (data.previewMode && data.gatedItemsCount > 0) {
       console.log(`\n  [Free Preview] ${data.gatedItemsCount} additional contacts/roles/tech signals masked.`);
       console.log(`  Unlock 500 Pro Enrichments (€19 one-time, never expires): run 'liebreich wallet' or visit https://liebreichsoftware.com/pricing/?plan=agent-credits-19`);
@@ -142,8 +290,19 @@ function printSummary(cmd, data, remaining) {
     console.log(`  WCAG / BFSG   : ${pil.bfsg?.score ?? "—"}/100 (${pil.bfsg?.grade || "—"}) | Findings: ${pil.bfsg?.findingCount ?? 0} | § 14 Statement: ${pil.bfsg?.hasStatement}`);
     console.log(`  Imprint       : ${pil.impressum?.score ?? "—"}/100 | ${pil.impressum?.companyName || "—"}`);
     console.log(`  Cyber Hygiene : ${pil.cyber?.score ?? "—"}/100 (${pil.cyber?.grade || "—"}) | DMARC=${pil.cyber?.dmarcPolicy || "—"} | TLS=${pil.cyber?.tlsVersion || "—"}`);
+    if (data.proof && typeof data.proof === "object") {
+      console.log(`  Ed25519 Proof : kid=${data.proof.kid} | sha256=${String(data.proof.payloadSha256 || "").slice(0, 16)}...`);
+    }
     if (data.quickFixCheckoutUrl) {
       console.log(`\n  Unlock all copy-paste HTML/server fixes (€39 one-time, ~15s): ${data.quickFixCheckoutUrl}`);
+    }
+  } else if (cmd === "verify") {
+    console.log(`\n=== Ed25519 Proof-Carrying Attestation: ${data.valid ? "VALID" : "INVALID"} (${data.status}) ===`);
+    console.log(`  Key ID (kid)     : ${data.kid || "—"}`);
+    console.log(`  Issued At (UTC)  : ${data.issuedAtIso || "—"}`);
+    console.log(`  Hash Match       : ${Boolean(data.hashMatch)} | Signature Valid: ${Boolean(data.signatureValid)}`);
+    if (data.reason) {
+      console.log(`  Failure Reason   : ${data.reason}`);
     }
   } else if (cmd === "wallet") {
     console.log(`\n=== Liebreich Headless Agent Checkout (${data.productId}) ===`);
@@ -165,15 +324,32 @@ function printSummary(cmd, data, remaining) {
   } else {
     console.log(JSON.stringify(data, null, 2));
   }
-  if (remaining !== null) {
+  if (remaining !== null && remaining !== undefined) {
     console.log(`  [Wallet Credits Remaining: ${remaining}]`);
   }
 }
 
 async function main() {
   const rawArgs = process.argv.slice(2);
-  const asJson = rawArgs.includes("--json");
-  const args = rawArgs.filter((a) => a !== "--json");
+  let asJson = false;
+  let offline = false;
+  let jwksPath = null;
+  const args = [];
+
+  for (let i = 0; i < rawArgs.length; i += 1) {
+    const a = rawArgs[i];
+    if (a === "--json") {
+      asJson = true;
+    } else if (a === "--offline") {
+      offline = true;
+    } else if (a === "--jwks") {
+      jwksPath = rawArgs[i + 1] || null;
+      i += 1;
+    } else {
+      args.push(a);
+    }
+  }
+
   const cmd = (args[0] || "").toLowerCase();
 
   if (!cmd || cmd === "-h" || cmd === "--help" || cmd === "help") {
@@ -184,6 +360,56 @@ async function main() {
   if (cmd === "mcp") {
     await runStdioMcpBridge();
     return;
+  }
+
+  if (cmd === "verify") {
+    const targetPath = args[1];
+    if (!targetPath) {
+      console.error("Usage: liebreich verify <path-to-report.json | -> [--offline] [--jwks <jwks.json>]");
+      process.exit(2);
+    }
+    let rawText;
+    try {
+      rawText = targetPath === "-" ? fs.readFileSync(0, "utf-8") : fs.readFileSync(targetPath, "utf-8");
+    } catch (err) {
+      console.error(`Could not read '${targetPath}': ${err.message}`);
+      process.exit(2);
+    }
+    let doc;
+    try {
+      doc = JSON.parse(rawText);
+    } catch (err) {
+      console.error(`Invalid JSON in '${targetPath}': ${err.message}`);
+      process.exit(2);
+    }
+
+    let result;
+    if (offline || jwksPath) {
+      let jwks;
+      if (jwksPath) {
+        jwks = JSON.parse(fs.readFileSync(jwksPath, "utf-8"));
+      } else {
+        const jwksUrl = (typeof doc?.proof?.jwksUrl === "string" && doc.proof.jwksUrl) || DEFAULT_JWKS_URL;
+        const jres = await fetch(jwksUrl, { headers: { Accept: "application/json" } });
+        if (!jres.ok) {
+          console.error(`Failed to fetch JWKS (${jwksUrl}): HTTP ${jres.status}`);
+          process.exit(1);
+        }
+        jwks = await jres.json();
+      }
+      result = verifyAttestationOffline(doc, jwks);
+    } else {
+      const r = await postJson("/api/v1/verify-attestation", doc, { includeAuth: false });
+      if (!r.ok) {
+        console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
+        process.exit(1);
+      }
+      result = r.data;
+    }
+
+    if (asJson) console.log(JSON.stringify(result, null, 2));
+    else printSummary("verify", result, null);
+    process.exit(result?.valid ? 0 : 1);
   }
 
   if (cmd === "wallet") {

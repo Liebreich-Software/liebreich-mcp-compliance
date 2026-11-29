@@ -1,13 +1,13 @@
-# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.3.0`)
+# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.3.1`)
 
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
-[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.3.0-16a34a?style=flat-square)](https://liebreichsoftware.com/agents/)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.3.1-16a34a?style=flat-square)](https://liebreichsoftware.com/agents/)
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
 
-Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
+Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, **Ed25519 proof verifier**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
 
-Replace \$15,000/yr Clearbit/Apollo waterfalls and manual EU compliance audits with **12 deterministic primary-source tools** — zero local Docker containers, strict SSRF & XXE protection, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time = 500 Pro calls, never expires)**.
+Replace \$15,000/yr Clearbit/Apollo waterfalls and manual EU compliance audits with **12 deterministic primary-source tools** — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time = 500 Pro calls, never expires)**.
 
 ---
 
@@ -62,6 +62,10 @@ npx -y github:Liebreich-Software/liebreich-mcp-compliance nis2 deutsche-boerse.c
 # Validate local XRechnung 3.0 / ZUGFeRD (EN 16931) XML or PDF strictly in RAM
 npx -y github:Liebreich-Software/liebreich-mcp-compliance erechnung ./invoice.xml
 
+# Cryptographically verify any signed Liebreich JSON report (online OR offline via node:crypto + JWKS)
+npx -y github:Liebreich-Software/liebreich-mcp-compliance audit https://example.com --json > report.json
+npx -y github:Liebreich-Software/liebreich-mcp-compliance verify ./report.json --offline
+
 # Provision a €19 Prepaid Wallet (500 Pro calls, 120 req/min, never expires) right in your terminal
 npx -y github:Liebreich-Software/liebreich-mcp-compliance wallet
 ```
@@ -70,7 +74,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 ---
 
-## 3. All 12 Live Deterministic MCP Tools (`com.liebreichsoftware/compliance@1.3.0`)
+## 3. All 12 Live Deterministic MCP Tools (`com.liebreichsoftware/compliance@1.3.1`)
 
 | # | Tool Name | What It Does |
 |---|---|---|
@@ -99,13 +103,16 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 Machine-readable discovery manifests:
 - **OpenAPI 3.1:** <https://liebreichsoftware.com/openapi.json>
+- **Public Ed25519 JWKS:** <https://liebreichsoftware.com/.well-known/jwks.json>
+- **Interactive Proof Verifier:** <https://liebreichsoftware.com/verify/>
 - **Google A2A Agent Card:** <https://liebreichsoftware.com/.well-known/agent.json>
 - **x402 Payment Discovery:** <https://liebreichsoftware.com/.well-known/x402>
 - **OAuth Protected Resource (RFC 9728):** <https://liebreichsoftware.com/.well-known/oauth-protected-resource>
 - **Agent Commerce Hub:** <https://liebreichsoftware.com/agents/>
 
 ## Related Liebreich Open-Source & Cloud Repositories
-- **GitHub Action CI/CD Gate:** [`Liebreich-Software/eu-compliance-action@v1`](https://github.com/Liebreich-Software/eu-compliance-action)
+- **Official Python SDK & AI Agent Tools (`OpenAI / Anthropic / LangChain / CrewAI`):** [`Liebreich-Software/liebreich-python`](https://github.com/Liebreich-Software/liebreich-python)
+- **GitHub Action CI/CD Gate (with Ed25519 Artifacts):** [`Liebreich-Software/eu-compliance-action@v1`](https://github.com/Liebreich-Software/eu-compliance-action)
 - **Open Corporate & Banking Compliance Benchmarks (190 Institutions, CC-BY-4.0):** [`Liebreich-Software/german-corporate-compliance-benchmarks`](https://github.com/Liebreich-Software/german-corporate-compliance-benchmarks)
 - **Official n8n Community Node:** [`n8n-nodes-liebreich`](https://www.npmjs.com/package/n8n-nodes-liebreich)
 - **9 Pay-Per-Event Apify Actors:** [`apify.com/liebreich-software`](https://apify.com/liebreich-software)

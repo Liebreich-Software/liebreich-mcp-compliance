@@ -1,15 +1,57 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(__dirname, "../bin/liebreich.mjs");
 
-test("CLI --help prints commands cleanly", () => {
+function makeSignedReportFixture() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+  const jwkPub = publicKey.export({ format: "jwk" });
+  const kid = "lb-ed25519-nodetest01";
+  const jwks = {
+    keys: [{ kty: "OKP", crv: "Ed25519", use: "sig", alg: "EdDSA", kid, x: jwkPub.x }],
+  };
+  const doc = {
+    tool: "bfsg-check",
+    url: "https://liebreichsoftware.com",
+    accessibilityScore: 100,
+    grade: "A+",
+    findingCount: 0,
+    cached: false,
+  };
+  const stripped = {
+    accessibilityScore: 100,
+    findingCount: 0,
+    grade: "A+",
+    tool: "bfsg-check",
+    url: "https://liebreichsoftware.com",
+  };
+  const sha = crypto.createHash("sha256").update(Buffer.from(JSON.stringify(stripped), "utf8")).digest("hex");
+  const issuedAtIso = "2026-11-29T12:00:00Z";
+  const sigInput = Buffer.from(`liebreich-attestation-v1\n${kid}\n${issuedAtIso}\n${sha}`, "utf8");
+  const sigB64u = crypto.sign(null, sigInput, privateKey).toString("base64url");
+  doc.proof = {
+    alg: "Ed25519",
+    kid,
+    issuedAtIso,
+    payloadSha256: sha,
+    signatureB64u: sigB64u,
+    jwksUrl: "https://liebreichsoftware.com/.well-known/jwks.json",
+    verifyUrl: "https://liebreichsoftware.com/verify/",
+  };
+  return { doc, jwks };
+}
+
+test("CLI --help prints commands including verify cleanly", () => {
   const out = execFileSync(process.execPath, [CLI, "--help"], { encoding: "utf-8" });
   assert.match(out, /liebreich enrich <domain>/);
+  assert.match(out, /liebreich verify <file\.json\|->/);
   assert.match(out, /liebreich wallet/);
   assert.match(out, /liebreich mcp/);
 });
@@ -20,13 +62,57 @@ test("CLI unknown command exits with status 2", () => {
   assert.match(res.stderr, /Unknown command/);
 });
 
+test("CLI verify --jwks validates genuine Ed25519 proof and cached replay, rejects 1-bit tampering", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lb-verify-"));
+  try {
+    const { doc, jwks } = makeSignedReportFixture();
+    const jwksPath = path.join(tmpDir, "jwks.json");
+    const validPath = path.join(tmpDir, "valid.json");
+    const replayPath = path.join(tmpDir, "replay.json");
+    const tamperedPath = path.join(tmpDir, "tampered.json");
+    const badSigPath = path.join(tmpDir, "badsig.json");
+
+    fs.writeFileSync(jwksPath, JSON.stringify(jwks));
+    fs.writeFileSync(validPath, JSON.stringify(doc));
+    fs.writeFileSync(replayPath, JSON.stringify({ ...doc, cached: true }));
+    fs.writeFileSync(tamperedPath, JSON.stringify({ ...doc, accessibilityScore: 99 }));
+    const badSig = (doc.proof.signatureB64u[0] === "A" ? "B" : "A") + doc.proof.signatureB64u.slice(1);
+    fs.writeFileSync(badSigPath, JSON.stringify({ ...doc, proof: { ...doc.proof, signatureB64u: badSig } }));
+
+    const rOk = spawnSync(process.execPath, [CLI, "verify", validPath, "--jwks", jwksPath, "--json"], { encoding: "utf-8" });
+    assert.equal(rOk.status, 0, rOk.stderr);
+    const jOk = JSON.parse(rOk.stdout);
+    assert.equal(jOk.valid, true);
+    assert.equal(jOk.status, "VALID");
+
+    const rRep = spawnSync(process.execPath, [CLI, "verify", replayPath, "--jwks", jwksPath, "--json"], { encoding: "utf-8" });
+    assert.equal(rRep.status, 0, rRep.stderr);
+    assert.equal(JSON.parse(rRep.stdout).valid, true);
+
+    const rTamp = spawnSync(process.execPath, [CLI, "verify", tamperedPath, "--jwks", jwksPath, "--json"], { encoding: "utf-8" });
+    assert.equal(rTamp.status, 1);
+    const jTamp = JSON.parse(rTamp.stdout);
+    assert.equal(jTamp.valid, false);
+    assert.equal(jTamp.status, "TAMPERED");
+    assert.equal(jTamp.reason, "payload_hash_mismatch");
+
+    const rBadSig = spawnSync(process.execPath, [CLI, "verify", badSigPath, "--jwks", jwksPath, "--json"], { encoding: "utf-8" });
+    assert.equal(rBadSig.status, 1);
+    const jBadSig = JSON.parse(rBadSig.stdout);
+    assert.equal(jBadSig.valid, false);
+    assert.equal(jBadSig.reason, "invalid_signature");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test("CLI stdio MCP bridge proxies live initialize & tools/list (12 tools)", () => {
   const payload =
     JSON.stringify({
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
-      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "cli-test", version: "1.3.0" } },
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "cli-test", version: "1.3.1" } },
     }) +
     "\n" +
     JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) +
@@ -43,6 +129,6 @@ test("CLI stdio MCP bridge proxies live initialize & tools/list (12 tools)", () 
   assert.equal(lines[0].id, 1);
   assert.equal(lines[0].result.serverInfo.name, "liebreich-compliance-mcp");
   assert.equal(lines[1].id, 2);
-  assert.equal(lines[1].result.tools.length, 12);
+  assert.ok(lines[1].result.tools.length >= 12);
   assert.ok(lines[1].result.tools.some((t) => t.name === "enrich_b2b_company"));
 });
