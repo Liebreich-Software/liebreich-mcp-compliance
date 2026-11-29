@@ -1,0 +1,62 @@
+name: Publish to npm (OIDC Provenance)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run npm publish --dry-run without uploading"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run CLI and Ed25519 unit tests
+        run: node --test test/cli.test.mjs
+
+      - name: Verify tarball contents
+        run: npm pack --dry-run
+
+  publish:
+    name: Publish liebreich-mcp-compliance to npm
+    needs: test-and-pack
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/liebreich-mcp-compliance
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      # Configure either npm Trusted Publishing (OIDC, Node 22 / npm >= 11.5.1)
+      # or repository/environment secret NPM_TOKEN (Granular Access Token).
+      - name: Publish package with provenance attestation
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm publish --access public --dry-run
+          else
+            npm publish --provenance --access public
+          fi
