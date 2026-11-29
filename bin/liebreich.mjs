@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.1)
+ * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.2)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance enrich stripe.com
@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import readline from "node:readline";
 
-const VERSION = "1.3.1";
+const VERSION = "1.3.2";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
