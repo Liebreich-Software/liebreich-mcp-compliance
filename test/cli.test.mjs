@@ -2,13 +2,67 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(__dirname, "../bin/liebreich.mjs");
+const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €249 fixed mapping fix + before/after test fixture -> https://liebreichsoftware.com/de/fixpaket-48h.html?paket=custom-enterprise#rechnungskauf-anfrage";
+
+async function withMockServer(handler, fn) {
+  const server = http.createServer(handler);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  try {
+    return await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+function readRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.setEncoding("utf8");
+    req.on("data", (chunk) => {
+      body += chunk;
+    });
+    req.on("end", () => resolve(body));
+    req.on("error", reject);
+  });
+}
+
+function runCli(args, { input = "", env = process.env, timeout = 10000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [CLI, ...args], { env });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error(`CLI timed out after ${timeout}ms`));
+    }, timeout);
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr });
+    });
+    child.stdin.end(input);
+  });
+}
 
 function makeSignedReportFixture() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
@@ -104,6 +158,95 @@ test("CLI verify --jwks validates genuine Ed25519 proof and cached replay, rejec
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("CLI erechnung prints red-only fix hint on stderr without corrupting JSON stdout", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lb-erechnung-cli-"));
+  try {
+    const redPath = path.join(tmpDir, "red.xml");
+    const greenPath = path.join(tmpDir, "green.xml");
+    fs.writeFileSync(redPath, "<Invoice><ID>INV-RED</ID></Invoice>");
+    fs.writeFileSync(greenPath, "<Invoice><ID>INV-GREEN</ID></Invoice>");
+
+    await withMockServer(async (req, res) => {
+      const body = await readRequestBody(req);
+      if (!req.url?.startsWith("/api/v1/erechnung-check")) {
+        res.writeHead(404, { "connection": "close" }).end(JSON.stringify({ error: "not_found" }));
+        return;
+      }
+      const rejected = body.includes("INV-RED");
+      res.writeHead(200, { "content-type": "application/json", "connection": "close" });
+      res.end(JSON.stringify({
+        validEn16931: !rejected,
+        complianceStatus: rejected ? "INVALID" : "VALID",
+        profile: "XRechnung 3.0",
+        score: rejected ? 0 : 100,
+        criticalCount: rejected ? 1 : 0,
+        findings: rejected ? [{ ruleId: "BR-DE-01", severity: "critical", title: "Missing buyer reference" }] : [],
+      }));
+    }, async (baseUrl) => {
+      const env = { ...process.env, LIEBREICH_BASE_URL: baseUrl };
+      const red = await runCli(["--json", "erechnung", redPath], { env });
+      assert.equal(red.status, 0);
+      assert.equal(JSON.parse(red.stdout).validEn16931, false);
+      assert.ok(!red.stdout.includes(ERECHNUNG_FIX_HINT));
+      assert.equal(red.stderr, `${ERECHNUNG_FIX_HINT}\n`);
+
+      const green = await runCli(["--json", "erechnung", greenPath], { env });
+      assert.equal(green.status, 0);
+      assert.equal(JSON.parse(green.stdout).validEn16931, true);
+      assert.ok(!green.stdout.includes(ERECHNUNG_FIX_HINT));
+      assert.ok(!green.stderr.includes(ERECHNUNG_FIX_HINT));
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("stdio MCP bridge appends red-only e-invoice remediation text content", async () => {
+  await withMockServer(async (req, res) => {
+    const body = await readRequestBody(req);
+    const rpc = JSON.parse(body);
+    const xml = String(rpc.params?.arguments?.xml || "");
+    const rejected = xml.includes("INV-RED");
+    const payload = {
+      validEn16931: !rejected,
+      complianceStatus: rejected ? "INVALID" : "VALID",
+      profile: "XRechnung 3.0",
+      score: rejected ? 0 : 100,
+      criticalCount: rejected ? 1 : 0,
+      findings: rejected ? [{ ruleId: "BR-DE-01", severity: "critical", title: "Missing buyer reference" }] : [],
+    };
+    res.writeHead(200, { "content-type": "application/json", "connection": "close" });
+    res.end(JSON.stringify({
+      jsonrpc: "2.0",
+      id: rpc.id,
+      result: {
+        content: [{ type: "text", text: JSON.stringify(payload) }],
+        structuredContent: payload,
+      },
+    }));
+  }, async (baseUrl) => {
+    const makeCall = (id, xml) => JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      method: "tools/call",
+      params: { name: "validate_erechnung_xml", arguments: { xml } },
+    });
+    const input = `${makeCall(1, "<Invoice><ID>INV-RED</ID></Invoice>")}\n${makeCall(2, "<Invoice><ID>INV-GREEN</ID></Invoice>")}\n`;
+    const res = await runCli(["mcp"], {
+      input,
+      env: { ...process.env, LIEBREICH_BASE_URL: baseUrl },
+    });
+
+    assert.equal(res.status, 0, res.stderr);
+    const lines = res.stdout.trim().split("\n").map((line) => JSON.parse(line));
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0].result.content.length, 2);
+    assert.equal(lines[0].result.content.at(-1).text, ERECHNUNG_FIX_HINT);
+    assert.equal(lines[1].result.content.length, 1);
+    assert.ok(!JSON.stringify(lines[1]).includes(ERECHNUNG_FIX_HINT));
+  });
 });
 
 test("CLI stdio MCP bridge proxies live initialize & tools/list (12 tools)", () => {

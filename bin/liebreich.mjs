@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.2)
+ * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.3)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y github:Liebreich-Software/liebreich-mcp-compliance enrich stripe.com
@@ -16,12 +16,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import readline from "node:readline";
 
-const VERSION = "1.3.2";
+const VERSION = "1.3.3";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
 const SIGNING_SPEC = "liebreich-attestation-v1\\n<kid>\\n<issuedAtIso>\\n<payloadSha256>";
 const DEFAULT_JWKS_URL = `${BASE_URL}/.well-known/jwks.json`;
+const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €249 fixed mapping fix + before/after test fixture -> https://liebreichsoftware.com/de/fixpaket-48h.html?paket=custom-enterprise#rechnungskauf-anfrage";
 
 function buildHeaders(contentType = "application/json") {
   const headers = {
@@ -188,6 +189,99 @@ function verifyAttestationOffline(doc, jwks) {
   };
 }
 
+function erechnungPayloadRejected(value, depth = 0) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || depth > 4) {
+    return false;
+  }
+  if (value.valid === false || value.validEn16931 === false) {
+    return true;
+  }
+  if (/^(false|invalid)$/i.test(String(value.valid ?? value.validEn16931 ?? ""))) {
+    return true;
+  }
+  if (/invalid|rejected|fail/i.test(String(value.complianceStatus || ""))) {
+    return true;
+  }
+  if (Array.isArray(value.errors) && value.errors.length > 0) {
+    return true;
+  }
+  if (typeof value.errorCount === "number" && value.errorCount > 0) {
+    return true;
+  }
+  if ((typeof value.criticalCount === "number" && value.criticalCount > 0) || (typeof value.seriousCount === "number" && value.seriousCount > 0)) {
+    return true;
+  }
+  if (Array.isArray(value.findings) && value.findings.some((finding) => {
+    if (!finding || typeof finding !== "object") return true;
+    return !/info|notice|warning|minor/i.test(String(finding.severity || "error"));
+  })) {
+    return true;
+  }
+  for (const key of ["structuredContent", "validation", "result", "data"]) {
+    if (erechnungPayloadRejected(value[key], depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function parseJsonText(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+    return null;
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+}
+
+function isErechnungToolName(name) {
+  return /erechnung|xrechnung|zugferd/i.test(String(name || ""));
+}
+
+function augmentErechnungMcpResponse(requestText, responseText) {
+  let request;
+  let response;
+  try {
+    request = JSON.parse(requestText);
+    response = JSON.parse(responseText);
+  } catch {
+    return responseText;
+  }
+  const toolName = request?.params?.name;
+  if (request?.method !== "tools/call" || !isErechnungToolName(toolName)) {
+    return responseText;
+  }
+  const result = response?.result;
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    return responseText;
+  }
+
+  let rejected = erechnungPayloadRejected(result);
+  const content = Array.isArray(result.content) ? result.content : [];
+  const textParts = content.filter((item) => item && item.type === "text").map((item) => String(item.text || ""));
+  if (!rejected) {
+    rejected = textParts.some((text) => {
+      const parsed = parseJsonText(text);
+      return (parsed && erechnungPayloadRejected(parsed)) || /"valid(?:En16931)?"\s*:\s*false/.test(text);
+    });
+  }
+  if (!rejected && result.isError === true) {
+    rejected = /xrechnung|zugferd|en\s*16931|e-invoice|invoice|validat/i.test(textParts.join("\n"));
+  }
+  if (!rejected) {
+    return responseText;
+  }
+
+  if (!content.some((item) => item && item.type === "text" && item.text === ERECHNUNG_FIX_HINT)) {
+    content.push({ type: "text", text: ERECHNUNG_FIX_HINT });
+  }
+  result.content = content;
+  return JSON.stringify(response);
+}
+
 async function runStdioMcpBridge() {
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   for await (const line of rl) {
@@ -204,7 +298,7 @@ async function runStdioMcpBridge() {
       }
       const out = (await res.text()).trim();
       if (out) {
-        process.stdout.write(out + "\n");
+        process.stdout.write(augmentErechnungMcpResponse(trimmed, out) + "\n");
       }
     } catch (err) {
       let id = null;
@@ -460,6 +554,9 @@ async function main() {
       process.exit(1);
     }
     console.log(JSON.stringify(data, null, 2));
+    if (erechnungPayloadRejected(data)) {
+      console.error(ERECHNUNG_FIX_HINT);
+    }
     return;
   }
 
