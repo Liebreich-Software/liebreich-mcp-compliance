@@ -84,7 +84,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 | 1 | **`enrich_b2b_company`** | Global B2B company profile, up to 75 web/DNS/TLS tech fingerprints (typical sites return 5–20), mail provider, GLEIF LEI & EU VIES VAT, executives/B2B contacts, plus live open roles & hiring signals across Greenhouse, Lever, Ashby & SmartRecruiters. |
 | 2 | **`audit_gdpr_dsgvo_trackers`** | EU GDPR / German DSGVO & § 25 TDDDG pre-consent `Set-Cookie`, remote Google Fonts / Typekit IP leaks, eager US trackers, CMP & legal links. |
 | 3 | **`audit_bfsg_accessibility`** | 26-rule WCAG 2.2 AA, EN 301 549 & European Accessibility Act / German § 14 BFSG auditor with contrast math & HTML remediation snippets. |
-| 4 | **`validate_erechnung_xml`** | German/EU XRechnung 3.0 (UBL 2.1 / CII) & ZUGFeRD / Factur-X EN 16931 XML validator (BR-DE, IBAN Mod-97, `BR-CO-15`, XXE-safe RAM-only). |
+| 4 | **`validate_erechnung_xml`** | German/EU XRechnung 3.0 (UBL 2.1 / CII) & ZUGFeRD / Factur-X EN 16931 XML validator (BR-DE, IBAN Mod-97, `BR-CO-15`, XXE-safe RAM-only). [Live web UI](https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/) |
 | 5 | **`audit_nis2_supplier`** | 4-layer NIS2 (§ 30 BSIG) & EU DORA supplier KYB + cyber hygiene dossier with SHA-256 seal. |
 | 6 | **`verify_eu_vat_lei`** | Official European Commission VIES VAT (§ 6a UStG) & GLEIF v1 ISO-17442 LEI verification. |
 | 7 | **`triage_cve_kev_epss`** | CISA KEV + FIRST EPSS + NIST NVD deterministic patch SLA triage (`FIX_NOW_24H` to `MONITOR`). |
