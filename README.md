@@ -7,6 +7,8 @@
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
 [![mcptry](https://mcptry.com/badge/com.liebreichsoftware/compliance)](https://mcptry.com/servers/com.liebreichsoftware/compliance)
 [![Glama MCP Server](https://glama.ai/mcp/servers/Liebreich-Software/liebreich-mcp-compliance/badge)](https://glama.ai/mcp/servers/Liebreich-Software/liebreich-mcp-compliance)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-liebreich-software-liebreich-mcp-compliance-95843e7a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-liebreich-software-liebreich-mcp-compliance-95843e7a)
+
 
 Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, **Ed25519 proof verifier**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
 
