@@ -138,6 +138,13 @@ Machine-readable discovery manifests:
 - **OAuth Protected Resource (RFC 9728):** <https://liebreichsoftware.com/.well-known/oauth-protected-resource>
 - **Agent Commerce Hub:** <https://liebreichsoftware.com/agents/>
 
+## Production CI Gate & 2027 E-Invoicing Resources
+
+- **Zero-Storage CI Regression Gate (`<= 16 KB` metadata, `0` XML uploads):** [E-Rechnung Release Gate (`99 €` / `199 €` / month, final price, § 19 UStG)](https://liebreichsoftware.com/de/e-rechnung-release-gate/)
+- **Free Browser Validator & KoSIT Validation Report:** [XRechnung & ZUGFeRD EN 16931 Validator (`19 €` final price, § 19 UStG)](https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/)
+- **Rejected 2027 ERP Exports (`48h` diagnosis & fix):** [Germany E-Invoicing 2027 XRechnung / ZUGFeRD Fix](https://liebreichsoftware.com/en/germany-einvoicing-2027-xrechnung-fix/)
+- **ERP Integrators & System Houses:** [Liebreich ERP Partner Program](https://liebreichsoftware.com/partner/#erp-partner)
+
 ## Related Liebreich Open-Source & Cloud Repositories
 - **Official Python SDK & AI Agent Tools (`OpenAI / Anthropic / LangChain / CrewAI`):** [`Liebreich-Software/liebreich-python`](https://github.com/Liebreich-Software/liebreich-python)
 - **GitHub Action CI/CD Gate (with Ed25519 Artifacts):** [`Liebreich-Software/eu-compliance-action@v1`](https://github.com/Liebreich-Software/eu-compliance-action)
