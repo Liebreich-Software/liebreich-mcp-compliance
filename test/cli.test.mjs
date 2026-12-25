@@ -310,3 +310,87 @@ test("CLI erechnung-check alias and HTTP 429 self-serve upgrade hint", async () 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+
+test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and catches broken XML + XXE RED", async () => {
+  const zlib = await import("node:zlib");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lb-xr-local-"));
+  try {
+    const validXml = `<?xml version="1.0" encoding="UTF-8"?>
+<ubl:Invoice xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+  <cbc:ID>RE-2027-100</cbc:ID>
+  <cbc:IssueDate>2027-01-05</cbc:IssueDate>
+  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+  <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+  <cbc:BuyerReference>991-12345-73</cbc:BuyerReference>
+  <cac:AccountingSupplierParty><cac:Party>
+    <cac:PostalAddress><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+    <cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID></cac:PartyTaxScheme>
+    <cac:PartyLegalEntity><cbc:RegistrationName>Liebreich GmbH</cbc:RegistrationName></cac:PartyLegalEntity>
+    <cac:Contact><cbc:Name>Max</cbc:Name><cbc:Telephone>+49 30 123456</cbc:Telephone><cbc:ElectronicMail>billing@example.de</cbc:ElectronicMail></cac:Contact>
+  </cac:Party></cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty><cac:Party>
+    <cac:PostalAddress><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+    <cac:PartyLegalEntity><cbc:RegistrationName>Kunde AG</cbc:RegistrationName></cac:PartyLegalEntity>
+  </cac:Party></cac:AccountingCustomerParty>
+  <cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE89370400440532013000</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>
+  <cac:TaxTotal><cbc:TaxAmount currencyID="EUR">19.00</cbc:TaxAmount></cac:TaxTotal>
+  <cac:LegalMonetaryTotal><cbc:LineExtensionAmount>100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount>100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount>119.00</cbc:TaxInclusiveAmount><cbc:PayableAmount>119.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+  <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:LineExtensionAmount>100.00</cbc:LineExtensionAmount></cac:InvoiceLine>
+</ubl:Invoice>`;
+
+    const brokenXml = validXml
+      .replace("991-12345-73", "991-12345-99")
+      .replace("DE89370400440532013000", "DE00370400440532013000")
+      .replace("<cbc:TaxInclusiveAmount>119.00</cbc:TaxInclusiveAmount>", "<cbc:TaxInclusiveAmount>125.00</cbc:TaxInclusiveAmount>");
+
+    const xxeXml = `<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><Invoice/>`;
+
+    const validPath = path.join(tmpDir, "valid.xml");
+    const brokenPath = path.join(tmpDir, "broken.xml");
+    const xxePath = path.join(tmpDir, "xxe.xml");
+    const pdfPath = path.join(tmpDir, "zugferd.pdf");
+
+    fs.writeFileSync(validPath, validXml);
+    fs.writeFileSync(brokenPath, brokenXml);
+    fs.writeFileSync(xxePath, xxeXml);
+    const pdfBuf = Buffer.concat([
+      Buffer.from("%PDF-1.7\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n", "latin1"),
+      zlib.deflateSync(Buffer.from(validXml, "utf8")),
+      Buffer.from("\nendstream\nendobj\n%%EOF\n", "latin1"),
+    ]);
+    fs.writeFileSync(pdfPath, pdfBuf);
+
+    // Must work with dead BASE_URL to prove 100% ZERO-EGRESS
+    const offlineEnv = { ...process.env, LIEBREICH_BASE_URL: "http://127.0.0.1:1" };
+
+    const rValid = await runCli(["xrechnung-local", validPath, "--json"], { env: offlineEnv });
+    assert.equal(rValid.status, 0, rValid.stderr);
+    const jValid = JSON.parse(rValid.stdout);
+    assert.equal(jValid.valid, true);
+    assert.equal(jValid.zeroEgress, true);
+
+    const rPdf = await runCli(["xrechnung-local", pdfPath, "--json"], { env: offlineEnv });
+    assert.equal(rPdf.status, 0, rPdf.stderr);
+    const jPdf = JSON.parse(rPdf.stdout);
+    assert.equal(jPdf.valid, true);
+    assert.match(jPdf.syntax, /ZUGFeRD\/Factur-X PDF/);
+
+    const rBroken = await runCli(["xrechnung-local", brokenPath, "--json"], { env: offlineEnv });
+    assert.equal(rBroken.status, 1);
+    const jBroken = JSON.parse(rBroken.stdout);
+    const ids = new Set(jBroken.findings.map((f) => f.rule_id));
+    assert.ok(ids.has("BR-DE-15-CHECKSUM"));
+    assert.ok(ids.has("IBAN-MOD97"));
+    assert.ok(ids.has("BR-CO-15"));
+    assert.match(rBroken.stderr, /erechnung-fix-390/);
+    assert.match(rBroken.stderr, /§ 19 UStG/);
+
+    const rXxe = await runCli(["xrechnung-local", xxePath, "--json"], { env: offlineEnv });
+    assert.equal(rXxe.status, 1);
+    assert.equal(JSON.parse(rXxe.stdout).findings[0].rule_id, "XML-XXE-GUARD");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

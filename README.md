@@ -14,6 +14,19 @@ Deterministic public-source B2B enrichment & EU compliance with **13 primary-sou
 
 ---
 
+## Zero-Egress Local XRechnung 3.0.2 / ZUGFeRD 2.3 CLI (`01.01.2027` Mandate)
+
+Validate German B2B & B2G e-invoices **100% locally offline** (<100ms, 0 bytes uploaded, GDPR/GoBD-safe):
+
+```bash
+npx -y liebreich-mcp-compliance xrechnung-local ./invoice.xml
+npx -y liebreich-mcp-compliance xrechnung-local ./zugferd-invoice.pdf --json
+```
+
+Catches `XML-XXE-GUARD`, `BR-DE-15` / Leitweg-ID Mod-97, `BR-DE-1`, `BR-DE-2`, `BR-DE-17`, `BR-CO-10`, `BR-CO-15`, and ISO 13616 IBAN Mod-97.
+Rejected ERP export? [48h Sample Invoice Diagnosis & KoSIT Fix Pack — €390 final price (§ 19 UStG, no VAT charged)](https://liebreichsoftware.com/de/fixpaket-48h.html?paket=erechnung-fix-390#rechnungskauf-anfrage) · [Free Web Validator](https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/) · [GitHub Action](https://github.com/Liebreich-Software/xrechnung-en16931-action).
+
+
 ## 1. Connect in 5 Seconds (Zero Auth to Start)
 
 ### Claude Code / Streamable HTTP MCP

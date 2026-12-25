@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.5)
+ * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.4.0)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y liebreich-mcp-compliance enrich stripe.com
@@ -16,8 +16,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import readline from "node:readline";
+import { runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.3.5";
+const VERSION = "1.4.0";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
@@ -362,7 +363,8 @@ Usage:
   liebreich domain <domain>              SPF (10-lookup), DMARC, CAA, TLS, HTTP headers & RDAP grader
   liebreich vat <vat-or-lei>             Official EU Commission VIES VAT & GLEIF v1 ISO-17442 LEI verification
   liebreich cve <CVE-ID>                 CISA KEV + FIRST EPSS + NIST NVD deterministic SLA patch triage
-  liebreich erechnung <file.xml|pdf>     XRechnung 3.0 (UBL/CII) & ZUGFeRD EN 16931 validation in RAM (alias: erechnung-check)
+  liebreich xrechnung-local <file>       100% ZERO-EGRESS offline XRechnung 3.0.2 / ZUGFeRD 2.3 / EN 16931 validator (alias: xrechnung)
+  liebreich erechnung <file.xml|pdf>     XRechnung 3.0 (UBL/CII) & ZUGFeRD EN 16931 validation via RAM API (alias: erechnung-check)
   liebreich erechnung-check <file>       Alias for 'erechnung' (01.01.2027 German B2B e-invoice check)
   liebreich verify <file.json|->         Verify Ed25519 proof-carrying JSON report (--offline / --jwks <path> for local crypto)
   liebreich wallet [product_id]          Start 1-tap Stripe checkout (default: agent-credits-19 = €19 / 500 Pro calls, § 19 UStG)
@@ -483,6 +485,11 @@ async function main() {
   if (cmd === "mcp") {
     await runStdioMcpBridge();
     return;
+  }
+
+  if (cmd === "xrechnung-local" || cmd === "xrechnung") {
+    const subArgs = rawArgs.slice(rawArgs.findIndex((x) => x.toLowerCase() === cmd) + 1);
+    process.exit(runLocalValidatorCli(subArgs));
   }
 
   if (cmd === "verify") {
