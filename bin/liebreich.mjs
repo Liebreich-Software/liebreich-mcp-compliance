@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.4.2)
+ * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.4.3)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y liebreich-mcp-compliance enrich stripe.com
@@ -18,7 +18,7 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.4.2";
+const VERSION = "1.4.3";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";

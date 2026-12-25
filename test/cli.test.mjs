@@ -384,12 +384,42 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     assert.ok(ids.has("BR-DE-15-CHECKSUM"));
     assert.ok(ids.has("IBAN-MOD97"));
     assert.ok(ids.has("BR-CO-15"));
-    assert.match(rBroken.stderr, /erechnung-fix-390/);
+    const byId = Object.fromEntries(jBroken.findings.map((f) => [f.rule_id, f]));
+    assert.equal(byId["BR-DE-15-CHECKSUM"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/");
+    assert.equal(byId["IBAN-MOD97"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/");
+    assert.equal(byId["BR-CO-15"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/");
+    assert.equal(jBroken.kositReportUrl, "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel");
+    assert.equal(jBroken.fixPackUrl, "https://liebreichsoftware.com/de/e-rechnung-48h-fix/");
+    assert.match(rBroken.stderr, /xrechnung-zugferd-pruefen\/#kosit-pro-panel/);
+    assert.match(rBroken.stderr, /\/de\/e-rechnung-48h-fix\//);
     assert.match(rBroken.stderr, /§ 19 UStG/);
+    assert.ok(!/offiziell\w*\s+kosit|official\s+kosit/i.test(rBroken.stderr));
+
+    const rBrokenText = await runCli(["xrechnung-local", brokenPath], { env: offlineEnv });
+    assert.equal(rBrokenText.status, 1);
+    assert.match(rBrokenText.stdout, /Docs: https:\/\/liebreichsoftware\.com\/tools\/de\/xrechnung-fehler\/br-de-15-leitweg-id\//);
+    assert.match(rBrokenText.stdout, /Docs: https:\/\/liebreichsoftware\.com\/tools\/de\/xrechnung-fehler\/br-co-10-summenfehler\//);
 
     const rXxe = await runCli(["xrechnung-local", xxePath, "--json"], { env: offlineEnv });
     assert.equal(rXxe.status, 1);
-    assert.equal(JSON.parse(rXxe.stdout).findings[0].rule_id, "XML-XXE-GUARD");
+    const jXxe = JSON.parse(rXxe.stdout);
+    assert.equal(jXxe.findings[0].rule_id, "XML-XXE-GUARD");
+    assert.equal(jXxe.findings[0].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/");
+
+    // Cheater-RED contextual rule-to-URL resolver unit verification (all 8 live URLs)
+    const { resolveRuleDocUrl } = await import("../bin/xrechnung-local.mjs");
+    assert.equal(resolveRuleDocUrl("BR-CO-10"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/");
+    assert.equal(resolveRuleDocUrl("BR-DE-1"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/");
+    assert.equal(resolveRuleDocUrl("BR-DE-2"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/");
+    assert.equal(resolveRuleDocUrl("BR-DE-15"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/");
+    assert.equal(resolveRuleDocUrl("ZUGFERD-NO-XML"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/");
+    assert.equal(resolveRuleDocUrl("PDF/A-3"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/");
+    assert.equal(resolveRuleDocUrl("DATEV"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/datev-lexware-sevdesk-abgelehnt/");
+    assert.equal(resolveRuleDocUrl("UNKNOWN-RULE", "Lexware export rejected"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/datev-lexware-sevdesk-abgelehnt/");
+    assert.equal(resolveRuleDocUrl("UNKNOWN-RULE", "sevDesk import"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/datev-lexware-sevdesk-abgelehnt/");
+    assert.equal(resolveRuleDocUrl("PFLICHT-2027"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/pflicht-2027-800000-euro-check/");
+    assert.equal(resolveRuleDocUrl("BR-DE-17"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/");
+    assert.notEqual(resolveRuleDocUrl("BR-DE-15"), resolveRuleDocUrl("BR-DE-1"));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

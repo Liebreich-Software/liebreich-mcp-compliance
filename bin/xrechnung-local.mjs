@@ -10,9 +10,65 @@ import zlib from "node:zlib";
 export const XRECHNUNG_3_0_SPEC_ID = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
 export const ALLOWED_TYPE_CODES = new Set(["326", "380", "381", "384", "389", "875", "876", "877"]);
 export const SEPA_PAYMENT_CODES = new Set(["30", "58", "59"]);
-export const FIX_PACK_HINT =
-  "Rejected e-invoice before 01.01.2027? €390 48h export fix (final price § 19 UStG, no VAT charged) + KoSIT report -> https://liebreichsoftware.com/de/fixpaket-48h.html?paket=erechnung-fix-390#rechnungskauf-anfrage";
 export const RULE_DOCS_URL = "https://liebreichsoftware.com/tools/de/xrechnung-fehler/";
+export const KOSIT_REPORT_URL = "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel";
+export const FIX_PACK_URL = "https://liebreichsoftware.com/de/e-rechnung-48h-fix/";
+export const RULE_DOC_URLS = Object.freeze({
+  "BR-CO-10": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-11": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-12": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-13": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-14": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-15": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-16": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-S-08": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-S-09": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-DE-1": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/",
+  "BR-DE-01": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/",
+  "BR-DE-18": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/",
+  "IBAN-MOD97": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/",
+  "BR-DE-2": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/",
+  "BR-DE-02": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/",
+  "BR-DE-5": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/",
+  "BR-DE-6": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/",
+  "BR-DE-7": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/",
+  "BR-DE-15": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/",
+  "BR-DE-15-CHECKSUM": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/",
+  "ZUGFERD-NO-XML": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/",
+  "ZUGFERD-PDF-NO-XML": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/",
+  "ZUGFERD-XML-MISSING": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/",
+  "PDF/A-3": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/",
+  "DATEV": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/datev-lexware-sevdesk-abgelehnt/",
+  "LEXWARE": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/datev-lexware-sevdesk-abgelehnt/",
+  "SEVDESK": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/datev-lexware-sevdesk-abgelehnt/",
+  "PFLICHT-2027": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/pflicht-2027-800000-euro-check/",
+});
+export const FIX_PACK_HINT =
+  "Rejected e-invoice before 01.01.2027? KoSIT Validator Report (XRechnung 3.0.2, €19 final § 19 UStG): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel | 48h Export Fix (€390 final § 19 UStG, no VAT charged): https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | Error Guide: https://liebreichsoftware.com/tools/de/xrechnung-fehler/";
+
+export function resolveRuleDocUrl(ruleId, context = "") {
+  const code = String(ruleId || "").trim().toUpperCase();
+  const ctx = `${code} ${String(context || "").trim().toUpperCase()}`;
+  if (Object.prototype.hasOwnProperty.call(RULE_DOC_URLS, code)) {
+    return RULE_DOC_URLS[code];
+  }
+  if (code.startsWith("BR-DE-15") || ctx.includes("LEITWEG")) {
+    return RULE_DOC_URLS["BR-DE-15"];
+  }
+  if (code.startsWith("BR-DE-23")) {
+    return RULE_DOC_URLS["BR-DE-1"];
+  }
+  if (ctx.includes("ZUGFERD") || ctx.includes("FACTUR-X") || ctx.includes("FACTURX") || ctx.includes("PDF/A-3") || ctx.includes("PDFA3")) {
+    return RULE_DOC_URLS["PDF/A-3"];
+  }
+  if (ctx.includes("DATEV") || ctx.includes("LEXWARE") || ctx.includes("SEVDESK")) {
+    return RULE_DOC_URLS.DATEV;
+  }
+  if (ctx.includes("PFLICHT-2027") || ctx.includes("800000")) {
+    return RULE_DOC_URLS["PFLICHT-2027"];
+  }
+  return RULE_DOCS_URL;
+}
 
 export function validateIban(raw) {
   const clean = String(raw || "").replace(/\s+/g, "").toUpperCase();
@@ -123,7 +179,15 @@ function toCents(raw) {
 export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "auto" } = {}) {
   const findings = [];
   const add = (rule_id, severity, bt, title, message, remediation) => {
-    findings.push({ rule_id, severity, bt, title, message, remediation });
+    findings.push({
+      rule_id,
+      severity,
+      bt,
+      title,
+      message,
+      remediation,
+      doc_url: resolveRuleDocUrl(rule_id, `${bt} ${title} ${message}`),
+    });
   };
 
   if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(buf.toString("latin1"))) {
@@ -353,8 +417,12 @@ export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "a
 }
 
 function finalize(fileLabel, syntax, profile, findings, summary = {}) {
-  const errorCount = findings.filter((f) => f.severity === "ERROR").length;
-  const warningCount = findings.filter((f) => f.severity === "WARNING").length;
+  const enriched = findings.map((f) => ({
+    ...f,
+    doc_url: f.doc_url || resolveRuleDocUrl(f.rule_id, `${f.bt || ""} ${f.title || ""} ${f.message || ""}`),
+  }));
+  const errorCount = enriched.filter((f) => f.severity === "ERROR").length;
+  const warningCount = enriched.filter((f) => f.severity === "WARNING").length;
   const valid = errorCount === 0;
   return {
     file: fileLabel,
@@ -367,8 +435,9 @@ function finalize(fileLabel, syntax, profile, findings, summary = {}) {
     errorCount,
     warningCount,
     summary,
-    findings,
+    findings: enriched,
     ruleDocsUrl: RULE_DOCS_URL,
+    ...(valid ? {} : { kositReportUrl: KOSIT_REPORT_URL, fixPackUrl: FIX_PACK_URL }),
   };
 }
 
@@ -442,6 +511,7 @@ Usage:
       console.log(`  Syntax / Profile : ${r.syntax} | ${r.profile} | Errors: ${r.errorCount} | Warnings: ${r.warningCount}`);
       for (const f of r.findings) {
         console.log(`  [${f.severity}] ${f.rule_id} (${f.bt}): ${f.message}`);
+        console.log(`    Docs: ${f.doc_url || resolveRuleDocUrl(f.rule_id, `${f.bt || ""} ${f.message || ""}`)}`);
       }
     }
   }
