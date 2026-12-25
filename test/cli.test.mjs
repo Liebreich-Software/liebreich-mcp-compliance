@@ -249,7 +249,7 @@ test("stdio MCP bridge appends red-only e-invoice remediation text content", asy
   });
 });
 
-test("CLI stdio MCP bridge proxies live initialize & tools/list (12 tools)", () => {
+test("CLI stdio MCP bridge proxies live initialize & tools/list (13 tools)", () => {
   const payload =
     JSON.stringify({
       jsonrpc: "2.0",
@@ -272,6 +272,41 @@ test("CLI stdio MCP bridge proxies live initialize & tools/list (12 tools)", () 
   assert.equal(lines[0].id, 1);
   assert.equal(lines[0].result.serverInfo.name, "liebreich-compliance-mcp");
   assert.equal(lines[1].id, 2);
-  assert.ok(lines[1].result.tools.length >= 12);
+  assert.ok(lines[1].result.tools.length >= 13);
   assert.ok(lines[1].result.tools.some((t) => t.name === "enrich_b2b_company"));
+});
+
+test("CLI erechnung-check alias and HTTP 429 self-serve upgrade hint", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lb-429-cli-"));
+  try {
+    const redPath = path.join(tmpDir, "red.xml");
+    fs.writeFileSync(redPath, "<Invoice><ID>INV-RED</ID></Invoice>");
+
+    await withMockServer(async (req, res) => {
+      if (req.url?.startsWith("/api/v1/erechnung-check")) {
+        assert.equal(req.headers["x-api-key"], "lb_live_cli_key_123");
+        res.writeHead(200, { "content-type": "application/json", "connection": "close" });
+        res.end(JSON.stringify({ validEn16931: false, score: 0, findings: [{ ruleId: "BR-DE-15", severity: "critical" }] }));
+        return;
+      }
+      res.writeHead(429, { "content-type": "application/json", "retry-after": "15", "connection": "close" });
+      res.end(JSON.stringify({
+        error: { code: "rate_limited", message: "Public demo rate limit (8 req/min) exceeded." },
+        _upgrade: { credits_checkout_url: "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=mcp" },
+      }));
+    }, async (baseUrl) => {
+      const env = { ...process.env, LIEBREICH_BASE_URL: baseUrl, LIEBREICH_API_KEY: "lb_live_cli_key_123" };
+      const aliasRes = await runCli(["--json", "erechnung-check", redPath], { env });
+      assert.equal(aliasRes.status, 0);
+      assert.equal(JSON.parse(aliasRes.stdout).validEn16931, false);
+      assert.equal(aliasRes.stderr, `${ERECHNUNG_FIX_HINT}\n`);
+
+      const rlRes = await runCli(["enrich", "stripe.com"], { env: { ...process.env, LIEBREICH_BASE_URL: baseUrl } });
+      assert.equal(rlRes.status, 1);
+      assert.match(rlRes.stderr, /agent-credits-19/);
+      assert.match(rlRes.stderr, /LIEBREICH_API_KEY/);
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

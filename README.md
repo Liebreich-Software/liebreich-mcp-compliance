@@ -1,4 +1,4 @@
-# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.3.3`)
+# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.3.5`)
 
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
@@ -92,7 +92,18 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 | 9 | **`extract_dach_impressum`** | Structured German/Austrian/Swiss legal notice (§ 5 DDG) CEO, VAT & Handelsregister extractor. |
 | 10 | **`get_instant_compliance_checkout`** | Live self-serve pricing catalog & pre-filled Stripe Checkout URLs. |
 | 11 | **`start_agent_checkout`** | **Headless Agent Commerce (Step 1/2):** Create a 1-tap Stripe approval link (€19 = 500 Pro calls, zero subscription) + cryptographic `claim_token`. |
-| 12 | **`claim_agent_purchase`** | **Headless Agent Commerce (Step 2/2):** Exchange paid `session_id` + `claim_token` for your live `lb_live_...` Bearer API key directly in memory. |
+| 12 | **`claim_agent_purchase`** | **Headless Agent Commerce (Step 2/2):** Exchange paid `session_id` + `claim_token` for your live `lb_live_...` API key directly in memory (accepted via `X-API-Key`, `X-Liebreich-Api-Key`, or `Authorization: Bearer`). |
+| 13 | **`get_agent_upgrade_checkout`** | **Autonomous Upgrade Handshake:** Create an instant Stripe Checkout URL + `claim_token` for `agent-credits-19` (€19 = 500 calls), `api-pro-49` (€49/mo), `radar-pro-39` (€39/mo), or `agency-299` (€299/mo) — all final prices (§ 19 UStG). |
+
+### Instant `LIEBREICH_API_KEY` Quickstart (`120 req/min`, Unmasked Fixes)
+```bash
+# 1. Start 1-tap Stripe checkout (€19 one-time = 500 Pro calls, never expires, § 19 UStG)
+npx -y liebreich-mcp-compliance wallet agent-credits-19
+# 2. Claim your live key into your shell & activate immediately (accepted via X-API-Key & Bearer)
+npx -y liebreich-mcp-compliance claim cs_live_... clm_...
+export LIEBREICH_API_KEY="lb_live_..."
+npx -y liebreich-mcp-compliance erechnung-check ./invoice.xml
+```
 
 ---
 

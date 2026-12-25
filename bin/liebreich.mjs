@@ -1,27 +1,29 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.3)
+ * Liebreich Software — Zero-Dependency CLI, Ed25519 Verifier & Stdio MCP Bridge (v1.3.5)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
- *   npx -y github:Liebreich-Software/liebreich-mcp-compliance enrich stripe.com
- *   npx -y github:Liebreich-Software/liebreich-mcp-compliance audit https://example.com
- *   npx -y github:Liebreich-Software/liebreich-mcp-compliance verify ./report.json [--offline]
- *   npx -y github:Liebreich-Software/liebreich-mcp-compliance nis2 deutsche-boerse.com
- *   npx -y github:Liebreich-Software/liebreich-mcp-compliance erechnung ./invoice.xml
- *   npx -y github:Liebreich-Software/liebreich-mcp-compliance wallet
- *   npx -y github:Liebreich-Software/liebreich-mcp-compliance mcp   (stdio JSON-RPC bridge)
+ *   npx -y liebreich-mcp-compliance enrich stripe.com
+ *   npx -y liebreich-mcp-compliance audit https://example.com
+ *   npx -y liebreich-mcp-compliance verify ./report.json [--offline]
+ *   npx -y liebreich-mcp-compliance nis2 deutsche-boerse.com
+ *   npx -y liebreich-mcp-compliance erechnung ./invoice.xml
+ *   npx -y liebreich-mcp-compliance erechnung-check ./invoice.xml
+ *   npx -y liebreich-mcp-compliance wallet
+ *   npx -y liebreich-mcp-compliance mcp   (stdio JSON-RPC bridge)
  */
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import readline from "node:readline";
 
-const VERSION = "1.3.3";
+const VERSION = "1.3.5";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
 const SIGNING_SPEC = "liebreich-attestation-v1\\n<kid>\\n<issuedAtIso>\\n<payloadSha256>";
 const DEFAULT_JWKS_URL = `${BASE_URL}/.well-known/jwks.json`;
+const UPGRADE_PRICING_URL = "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli";
 const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €390 48h export fix (final, § 19 UStG) + KoSIT report -> https://liebreichsoftware.com/de/fixpaket-48h.html?paket=erechnung-fix-390#rechnungskauf-anfrage";
 
 function buildHeaders(contentType = "application/json") {
@@ -32,13 +34,38 @@ function buildHeaders(contentType = "application/json") {
   };
   if (API_KEY) {
     headers["Authorization"] = `Bearer ${API_KEY}`;
+    headers["X-API-Key"] = API_KEY;
   }
   return headers;
 }
 
+function printQuotaUpgradeHint(status, data) {
+  if (status !== 429 && status !== 402) return;
+  const upgradeUrl =
+    data?._upgrade?.credits_checkout_url ||
+    data?.agentUpgrade?.docsUrl ||
+    UPGRADE_PRICING_URL;
+  if (status === 429) {
+    console.error(
+      `Rate limit reached (free tier: 8 req/min). Unlock 500 Pro calls at 120 req/min (€19 one-time, final price § 19 UStG, never expires):\n` +
+      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl})\n` +
+      `  2) Set: export LIEBREICH_API_KEY="lb_live_..."`
+    );
+  } else {
+    console.error(
+      `Wallet credits exhausted (HTTP 402). Top up 500 Pro calls (€19 one-time, final price § 19 UStG, never expires):\n` +
+      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl})\n` +
+      `  2) Set: export LIEBREICH_API_KEY="lb_live_..."`
+    );
+  }
+}
+
 async function postJson(path, body, { includeAuth = true } = {}) {
   const headers = buildHeaders("application/json");
-  if (!includeAuth) delete headers["Authorization"];
+  if (!includeAuth) {
+    delete headers["Authorization"];
+    delete headers["X-API-Key"];
+  }
   const res = await fetch(`${BASE_URL}${path}`, {
     method: "POST",
     headers,
@@ -335,9 +362,10 @@ Usage:
   liebreich domain <domain>              SPF (10-lookup), DMARC, CAA, TLS, HTTP headers & RDAP grader
   liebreich vat <vat-or-lei>             Official EU Commission VIES VAT & GLEIF v1 ISO-17442 LEI verification
   liebreich cve <CVE-ID>                 CISA KEV + FIRST EPSS + NIST NVD deterministic SLA patch triage
-  liebreich erechnung <file.xml|pdf>     XRechnung 3.0 (UBL/CII) & ZUGFeRD EN 16931 validation in RAM
+  liebreich erechnung <file.xml|pdf>     XRechnung 3.0 (UBL/CII) & ZUGFeRD EN 16931 validation in RAM (alias: erechnung-check)
+  liebreich erechnung-check <file>       Alias for 'erechnung' (01.01.2027 German B2B e-invoice check)
   liebreich verify <file.json|->         Verify Ed25519 proof-carrying JSON report (--offline / --jwks <path> for local crypto)
-  liebreich wallet [product_id]          Start 1-tap Stripe checkout (default: agent-credits-19 = €19 / 500 Pro calls)
+  liebreich wallet [product_id]          Start 1-tap Stripe checkout (default: agent-credits-19 = €19 / 500 Pro calls, § 19 UStG)
   liebreich claim <session> <token>      Claim live lb_live_... API key after 1-tap Stripe payment
   liebreich mcp                          Run stdio JSON-RPC 2.0 MCP bridge to ${BASE_URL}/mcp
 
@@ -348,7 +376,8 @@ Flags:
   -h, --help                             Show this help message
 
 Environment:
-  LIEBREICH_API_KEY=lb_live_...          Optional Bearer key (120 req/min + 100% unlocked fixes & contacts)
+  LIEBREICH_API_KEY=lb_live_...          Optional Pro key (120 req/min + 100% unlocked fixes & contacts; sent via X-API-Key & Bearer)
+                                         Quickstart: run 'liebreich wallet' (€19 = 500 calls) -> 'export LIEBREICH_API_KEY="lb_live_..."'
 `);
 }
 
@@ -535,7 +564,7 @@ async function main() {
     return;
   }
 
-  if (cmd === "erechnung") {
+  if (cmd === "erechnung" || cmd === "erechnung-check") {
     const filePath = args[1];
     if (!filePath || !fs.existsSync(filePath)) {
       console.error("Usage: liebreich erechnung <path-to-xrechnung.xml|zugferd.pdf>");
@@ -551,7 +580,8 @@ async function main() {
     const data = await res.json();
     if (!res.ok) {
       console.error(`Error HTTP ${res.status}:`, JSON.stringify(data, null, 2));
-      process.exit(1);
+      printQuotaUpgradeHint(res.status, data);
+      process.exit(res.status === 402 ? 3 : 1);
     }
     console.log(JSON.stringify(data, null, 2));
     if (erechnungPayloadRejected(data)) {
@@ -585,7 +615,8 @@ async function main() {
   const r = await postJson(endpoint, { domain: target });
   if (!r.ok) {
     console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
-    process.exit(1);
+    printQuotaUpgradeHint(r.status, r.data);
+    process.exit(r.status === 402 ? 3 : 1);
   }
   if (asJson) {
     console.log(JSON.stringify(r.data, null, 2));
