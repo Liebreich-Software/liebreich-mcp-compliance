@@ -29,7 +29,7 @@
     {
       "registryType": "npm",
       "identifier": "liebreich-mcp-compliance",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "transport": {
         "type": "stdio"
       }
