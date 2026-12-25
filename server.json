@@ -8,7 +8,7 @@
     "url": "https://github.com/Liebreich-Software/liebreich-mcp-compliance",
     "source": "github"
   },
-  "version": "1.4.3",
+  "version": "1.4.4",
   "icons": [
     {
       "src": "https://liebreichsoftware.com/assets/icons/icon-apify-vendorpulse-256x256.png",
@@ -29,7 +29,7 @@
     {
       "registryType": "npm",
       "identifier": "liebreich-mcp-compliance",
-      "version": "1.4.3",
+      "version": "1.4.4",
       "transport": {
         "type": "stdio"
       }

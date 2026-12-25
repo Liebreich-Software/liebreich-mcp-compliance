@@ -387,7 +387,7 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     const byId = Object.fromEntries(jBroken.findings.map((f) => [f.rule_id, f]));
     assert.equal(byId["BR-DE-15-CHECKSUM"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/");
     assert.equal(byId["IBAN-MOD97"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/");
-    assert.equal(byId["BR-CO-15"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/");
+    assert.equal(byId["BR-CO-15"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-15/");
     assert.equal(jBroken.kositReportUrl, "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel");
     assert.equal(jBroken.fixPackUrl, "https://liebreichsoftware.com/de/e-rechnung-48h-fix/");
     assert.match(rBroken.stderr, /xrechnung-zugferd-pruefen\/#kosit-pro-panel/);
@@ -398,7 +398,7 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     const rBrokenText = await runCli(["xrechnung-local", brokenPath], { env: offlineEnv });
     assert.equal(rBrokenText.status, 1);
     assert.match(rBrokenText.stdout, /Docs: https:\/\/liebreichsoftware\.com\/tools\/de\/xrechnung-fehler\/br-de-15-leitweg-id\//);
-    assert.match(rBrokenText.stdout, /Docs: https:\/\/liebreichsoftware\.com\/tools\/de\/xrechnung-fehler\/br-co-10-summenfehler\//);
+    assert.match(rBrokenText.stdout, /Docs: https:\/\/liebreichsoftware\.com\/tools\/de\/xrechnung-fehler\/br-co-15\//);
 
     const rXxe = await runCli(["xrechnung-local", xxePath, "--json"], { env: offlineEnv });
     assert.equal(rXxe.status, 1);
@@ -409,6 +409,12 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     // Cheater-RED contextual rule-to-URL resolver unit verification (all 8 live URLs)
     const { resolveRuleDocUrl } = await import("../bin/xrechnung-local.mjs");
     assert.equal(resolveRuleDocUrl("BR-CO-10"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/");
+    assert.equal(resolveRuleDocUrl("BR-CO-15"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-15/");
+    assert.equal(resolveRuleDocUrl("BR-DE-21"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-21/");
+    assert.equal(resolveRuleDocUrl("NO_SCENARIO_MATCHED"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-21/");
+    assert.equal(resolveRuleDocUrl("PEPPOL-EN16931-R008"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/peppol-en16931-r008/");
+    assert.equal(resolveRuleDocUrl("CUSTOM", "Empty element found"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/peppol-en16931-r008/");
+    assert.notEqual(resolveRuleDocUrl("BR-CO-15"), resolveRuleDocUrl("BR-CO-10"));
     assert.equal(resolveRuleDocUrl("BR-DE-1"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/");
     assert.equal(resolveRuleDocUrl("BR-DE-2"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/");
     assert.equal(resolveRuleDocUrl("BR-DE-15"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/");

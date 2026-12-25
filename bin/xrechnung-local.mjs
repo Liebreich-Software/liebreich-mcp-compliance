@@ -19,7 +19,7 @@ export const RULE_DOC_URLS = Object.freeze({
   "BR-CO-12": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
   "BR-CO-13": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
   "BR-CO-14": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
-  "BR-CO-15": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-15": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-15/",
   "BR-CO-16": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
   "BR-S-08": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
   "BR-S-09": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
@@ -34,6 +34,10 @@ export const RULE_DOC_URLS = Object.freeze({
   "BR-DE-7": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-2-verkaeufer-kontakt/",
   "BR-DE-15": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/",
   "BR-DE-15-CHECKSUM": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/",
+  "BR-DE-21": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-21/",
+  "NO_SCENARIO_MATCHED": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-21/",
+  "PEPPOL-EN16931-R008": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/peppol-en16931-r008/",
+  "R008": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/peppol-en16931-r008/",
   "ZUGFERD-NO-XML": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/",
   "ZUGFERD-PDF-NO-XML": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/",
   "ZUGFERD-XML-MISSING": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/zugferd-pdfa3-fehler/",
@@ -54,6 +58,12 @@ export function resolveRuleDocUrl(ruleId, context = "") {
   }
   if (code.startsWith("BR-DE-15") || ctx.includes("LEITWEG")) {
     return RULE_DOC_URLS["BR-DE-15"];
+  }
+  if (code.startsWith("BR-DE-21") || ctx.includes("NOSCENARIOMATCHED") || ctx.includes("NO SCENARIO MATCHED") || ctx.includes("CUSTOMIZATIONID")) {
+    return RULE_DOC_URLS["BR-DE-21"];
+  }
+  if (code.includes("R008") || ctx.includes("EMPTY ELEMENT") || ctx.includes("LEERES XML")) {
+    return RULE_DOC_URLS["PEPPOL-EN16931-R008"];
   }
   if (code.startsWith("BR-DE-23")) {
     return RULE_DOC_URLS["BR-DE-1"];
