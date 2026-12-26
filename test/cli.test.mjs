@@ -289,6 +289,11 @@ test("CLI erechnung-check alias and HTTP 429 self-serve upgrade hint", async () 
         res.end(JSON.stringify({ validEn16931: false, score: 0, findings: [{ ruleId: "BR-DE-15", severity: "critical" }] }));
         return;
       }
+      if (req.url?.startsWith("/api/v1/domain-audit")) {
+        res.writeHead(402, { "content-type": "application/json", "connection": "close" });
+        res.end(JSON.stringify({ error: { code: "credits_exhausted", message: "No credits left." } }));
+        return;
+      }
       res.writeHead(429, { "content-type": "application/json", "retry-after": "15", "connection": "close" });
       res.end(JSON.stringify({
         error: { code: "rate_limited", message: "Public demo rate limit (8 req/min) exceeded." },
@@ -303,8 +308,29 @@ test("CLI erechnung-check alias and HTTP 429 self-serve upgrade hint", async () 
 
       const rlRes = await runCli(["enrich", "stripe.com"], { env: { ...process.env, LIEBREICH_BASE_URL: baseUrl } });
       assert.equal(rlRes.status, 1);
+      assert.ok(rlRes.stderr.startsWith("Retry-After: 15s\n"), `Expected Retry-After first, got: ${rlRes.stderr}`);
+      assert.match(rlRes.stderr, /no API key/i);
+      assert.match(rlRes.stderr, /credits does not fix temporary worker capacity/i);
       assert.match(rlRes.stderr, /agent-credits-19/);
-      assert.match(rlRes.stderr, /LIEBREICH_API_KEY/);
+      assert.match(rlRes.stderr, /approvalUrl/);
+      assert.doesNotMatch(rlRes.stderr, /export LIEBREICH_API_KEY="lb_live_/);
+      assert.doesNotMatch(rlRes.stderr, /lb_live_\.\.\./);
+
+      const p402Res = await runCli(["domain", "stripe.com"], { env: { ...process.env, LIEBREICH_BASE_URL: baseUrl } });
+      assert.equal(p402Res.status, 3);
+      assert.match(p402Res.stderr, /agent-credits-19/);
+      assert.doesNotMatch(p402Res.stderr, /export LIEBREICH_API_KEY="lb_live_/);
+      assert.doesNotMatch(p402Res.stderr, /lb_live_\.\.\./);
+    });
+    await withMockServer(async (_req, res) => {
+      res.writeHead(429, { "content-type": "application/json", "connection": "close" });
+      res.end(JSON.stringify({ error: { code: "rate_limited", message: "Busy." } }));
+    }, async (baseUrl) => {
+      const rlNoHdr = await runCli(["enrich", "stripe.com"], { env: { ...process.env, LIEBREICH_BASE_URL: baseUrl } });
+      assert.equal(rlNoHdr.status, 1);
+      assert.ok(rlNoHdr.stderr.startsWith("Retry-After: wait briefly before retrying (header not provided)\n"));
+      assert.match(rlNoHdr.stderr, /no API key/i);
+      assert.doesNotMatch(rlNoHdr.stderr, /lb_live_\.\.\./);
     });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

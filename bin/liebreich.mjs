@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.4.4)
+ * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.4.7)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y liebreich-mcp-compliance enrich stripe.com
@@ -18,7 +18,7 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.4.5";
+const VERSION = "1.4.7";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
@@ -40,23 +40,34 @@ function buildHeaders(contentType = "application/json") {
   return headers;
 }
 
-function printQuotaUpgradeHint(status, data) {
+function formatRetryAfterLine(retryAfter) {
+  const raw = String(retryAfter ?? "").trim();
+  if (!raw) {
+    return "Retry-After: wait briefly before retrying (header not provided)";
+  }
+  return /^\d+$/.test(raw) ? `Retry-After: ${raw}s` : `Retry-After: ${raw}`;
+}
+
+function printQuotaUpgradeHint(status, data, retryAfter = null) {
   if (status !== 429 && status !== 402) return;
   const upgradeUrl =
     data?._upgrade?.credits_checkout_url ||
     data?.agentUpgrade?.docsUrl ||
     UPGRADE_PRICING_URL;
   if (status === 429) {
+    console.error(formatRetryAfterLine(retryAfter));
     console.error(
-      `Rate limit reached (free tier: 8 req/min). Unlock 500 Pro calls at 120 req/min (€19 one-time, final price § 19 UStG, never expires):\n` +
-      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl})\n` +
-      `  2) Set: export LIEBREICH_API_KEY="lb_live_..."`
+      `Free public tier requires no API key (8 req/min) — wait for Retry-After before retrying. ` +
+      `Note: purchasing credits does not fix temporary worker capacity limits.\n` +
+      `Optional voluntary upgrade (500 Pro calls at 120 req/min, €19 one-time, final price § 19 UStG, never expires):\n` +
+      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl}) to get a real approvalUrl\n` +
+      `  2) After payment approval, run: liebreich claim <session_id> <claim_token> using the exact sessionId and claimToken returned by that checkout`
     );
   } else {
     console.error(
       `Wallet credits exhausted (HTTP 402). Top up 500 Pro calls (€19 one-time, final price § 19 UStG, never expires):\n` +
-      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl})\n` +
-      `  2) Set: export LIEBREICH_API_KEY="lb_live_..."`
+      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl}) to get a real approvalUrl\n` +
+      `  2) After payment approval, run: liebreich claim <session_id> <claim_token> using the exact sessionId and claimToken returned by that checkout`
     );
   }
 }
@@ -73,6 +84,7 @@ async function postJson(path, body, { includeAuth = true } = {}) {
     body: JSON.stringify(body),
   });
   const remaining = res.headers.get("x-liebreich-credits-remaining");
+  const retryAfter = res.headers.get("retry-after");
   const text = await res.text();
   let data;
   try {
@@ -80,7 +92,7 @@ async function postJson(path, body, { includeAuth = true } = {}) {
   } catch {
     data = { raw: text };
   }
-  return { ok: res.ok, status: res.status, data, remaining };
+  return { ok: res.ok, status: res.status, data, remaining, retryAfter };
 }
 
 function canonicalizeValue(value) {
@@ -378,8 +390,8 @@ Flags:
   -h, --help                             Show this help message
 
 Environment:
-  LIEBREICH_API_KEY=lb_live_...          Optional Pro key (120 req/min + 100% unlocked fixes & contacts; sent via X-API-Key & Bearer)
-                                         Quickstart: run 'liebreich wallet' (€19 = 500 calls) -> 'export LIEBREICH_API_KEY="lb_live_..."'
+  LIEBREICH_API_KEY=<returned-key>       Optional Pro key (120 req/min + 100% unlocked fixes & contacts; sent via X-API-Key & Bearer)
+                                         Free public tier requires no API key; optional upgrade: 'liebreich wallet' -> 'liebreich claim <session_id> <claim_token>'
 `);
 }
 
@@ -586,8 +598,14 @@ async function main() {
     });
     const data = await res.json();
     if (!res.ok) {
-      console.error(`Error HTTP ${res.status}:`, JSON.stringify(data, null, 2));
-      printQuotaUpgradeHint(res.status, data);
+      const retryAfter = res.headers.get("retry-after");
+      if (res.status === 429) {
+        printQuotaUpgradeHint(res.status, data, retryAfter);
+        console.error(`Error HTTP ${res.status}:`, JSON.stringify(data, null, 2));
+      } else {
+        console.error(`Error HTTP ${res.status}:`, JSON.stringify(data, null, 2));
+        printQuotaUpgradeHint(res.status, data, retryAfter);
+      }
       process.exit(res.status === 402 ? 3 : 1);
     }
     console.log(JSON.stringify(data, null, 2));
@@ -621,8 +639,13 @@ async function main() {
 
   const r = await postJson(endpoint, { domain: target });
   if (!r.ok) {
-    console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
-    printQuotaUpgradeHint(r.status, r.data);
+    if (r.status === 429) {
+      printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+      console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
+    } else {
+      console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
+      printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+    }
     process.exit(r.status === 402 ? 3 : 1);
   }
   if (asJson) {
