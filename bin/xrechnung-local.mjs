@@ -11,7 +11,8 @@ export const XRECHNUNG_3_0_SPEC_ID = "urn:cen.eu:en16931:2017#compliant#urn:xein
 export const ALLOWED_TYPE_CODES = new Set(["326", "380", "381", "384", "389", "875", "876", "877"]);
 export const SEPA_PAYMENT_CODES = new Set(["30", "58", "59"]);
 export const RULE_DOCS_URL = "https://liebreichsoftware.com/tools/de/xrechnung-fehler/";
-export const KOSIT_REPORT_URL = "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel";
+export const KOSIT_REPORT_URL = "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-bridge-title";
+export const DIAGNOSE_URL = "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#diagnose-ohne-rechnung";
 export const FIX_PACK_URL = "https://liebreichsoftware.com/de/e-rechnung-48h-fix/";
 export const RULE_DOC_URLS = Object.freeze({
   "BR-CO-10": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
@@ -48,7 +49,7 @@ export const RULE_DOC_URLS = Object.freeze({
   "PFLICHT-2027": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/pflicht-2027-800000-euro-check/",
 });
 export const FIX_PACK_HINT =
-  "Rejected e-invoice before 01.01.2027? KoSIT Validator Report (XRechnung 3.0.2, €19 final § 19 UStG): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel | 48h Export Fix (€390 final § 19 UStG, no VAT charged): https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | Error Guide: https://liebreichsoftware.com/tools/de/xrechnung-fehler/";
+  "Rejected e-invoice before 01.01.2027? KoSIT Validator Report (€19 final § 19 UStG): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-bridge-title | €19 Single-Error Diagnosis (0 upload): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#diagnose-ohne-rechnung | 48h Export Fix (up to 5 files, €390 final § 19 UStG): https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | 23 Error Guides: https://liebreichsoftware.com/tools/de/xrechnung-fehler/";
 
 export function resolveRuleDocUrl(ruleId, context = "") {
   const code = String(ruleId || "").trim().toUpperCase();

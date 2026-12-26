@@ -249,7 +249,7 @@ test("stdio MCP bridge appends red-only e-invoice remediation text content", asy
   });
 });
 
-test("CLI stdio MCP bridge proxies live initialize & tools/list (13 tools)", () => {
+test("CLI stdio MCP bridge proxies live initialize & tools/list (14 tools)", () => {
   const payload =
     JSON.stringify({
       jsonrpc: "2.0",
@@ -388,9 +388,11 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     assert.equal(byId["BR-DE-15-CHECKSUM"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-15-leitweg-id/");
     assert.equal(byId["IBAN-MOD97"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/");
     assert.equal(byId["BR-CO-15"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-15/");
-    assert.equal(jBroken.kositReportUrl, "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel");
+    assert.equal(jBroken.kositReportUrl, "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-bridge-title");
     assert.equal(jBroken.fixPackUrl, "https://liebreichsoftware.com/de/e-rechnung-48h-fix/");
-    assert.match(rBroken.stderr, /xrechnung-zugferd-pruefen\/#kosit-pro-panel/);
+    assert.match(rBroken.stderr, /xrechnung-zugferd-pruefen\/#kosit-bridge-title/);
+    assert.match(rBroken.stderr, /#diagnose-ohne-rechnung/);
+    assert.ok(!rBroken.stderr.includes("#kosit-pro-panel"));
     assert.match(rBroken.stderr, /\/de\/e-rechnung-48h-fix\//);
     assert.match(rBroken.stderr, /§ 19 UStG/);
     assert.ok(!/offiziell\w*\s+kosit|official\s+kosit/i.test(rBroken.stderr));
