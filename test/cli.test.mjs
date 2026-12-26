@@ -428,6 +428,99 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     assert.equal(resolveRuleDocUrl("PFLICHT-2027"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/pflicht-2027-800000-euro-check/");
     assert.equal(resolveRuleDocUrl("BR-DE-17"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/");
     assert.notEqual(resolveRuleDocUrl("BR-DE-15"), resolveRuleDocUrl("BR-DE-1"));
+    assert.equal(resolveRuleDocUrl("BR-S-08"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-s-08/");
+    assert.equal(resolveRuleDocUrl("BR-CO-17"), "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-17/");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Cheater-RED: exact 1-cent BR-CO-10, BR-S-08 (BG-20/BG-21), BR-CO-17/BR-S-09 & zero-PII --erp-ticket", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lb-brco10-erp-"));
+  try {
+    const mkInv = ({ id, seller, linesXml, acXml = "", bt106, bt107 = "", bt109, bt116, bt117 = "7.51", bt112, bt115 }) => `<?xml version="1.0" encoding="UTF-8"?>
+<ubl:Invoice xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+  <cbc:ID>${id}</cbc:ID>
+  <cbc:IssueDate>2026-12-26</cbc:IssueDate>
+  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+  <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+  <cbc:BuyerReference>991-12345-73</cbc:BuyerReference>
+  <cac:AccountingSupplierParty><cac:Party>
+    <cac:PostalAddress><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+    <cac:PartyTaxScheme><cbc:CompanyID>DE999999999</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+    <cac:PartyLegalEntity><cbc:RegistrationName>${seller}</cbc:RegistrationName></cac:PartyLegalEntity>
+    <cac:Contact><cbc:Name>Support</cbc:Name><cbc:Telephone>+49 30 000000</cbc:Telephone><cbc:ElectronicMail>secret-person@private-corp.example</cbc:ElectronicMail></cac:Contact>
+  </cac:Party></cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty><cac:Party>
+    <cac:PostalAddress><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+    <cac:PartyLegalEntity><cbc:RegistrationName>Secret Buyer AG</cbc:RegistrationName></cac:PartyLegalEntity>
+  </cac:Party></cac:AccountingCustomerParty>
+  <cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE89370400440532013000</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>
+  ${acXml}
+  <cac:TaxTotal><cbc:TaxAmount currencyID="EUR">${bt117}</cbc:TaxAmount>
+    <cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">${bt116}</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">${bt117}</cbc:TaxAmount>
+      <cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount currencyID="EUR">${bt106}</cbc:LineExtensionAmount>
+    ${bt107 ? `<cbc:AllowanceTotalAmount currencyID="EUR">${bt107}</cbc:AllowanceTotalAmount>` : ""}
+    <cbc:TaxExclusiveAmount currencyID="EUR">${bt109}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="EUR">${bt112}</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="EUR">${bt115}</cbc:PayableAmount>
+  </cac:LegalMonetaryTotal>
+  ${linesXml}
+</ubl:Invoice>`;
+    const mkLine = (idx, amt) => `<cac:InvoiceLine><cbc:ID>${idx}</cbc:ID><cbc:LineExtensionAmount currencyID="EUR">${amt}</cbc:LineExtensionAmount><cac:Item><cbc:Name>P${idx}</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item></cac:InvoiceLine>`;
+    const linesFail = [mkLine(1, "6.68"), mkLine(2, "13.36"), mkLine(3, "24.79"), mkLine(4, "-4.49"), mkLine(5, "-0.81")].join("");
+    const linesPos = [mkLine(1, "6.68"), mkLine(2, "13.36"), mkLine(3, "24.79")].join("");
+    const acBg20 = `<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:Amount currencyID="EUR">4.49</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:Amount currencyID="EUR">0.81</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge>`;
+
+    const brCo10FailPath = path.join(tmpDir, "private_invoice_brco10_fail.xml");
+    const brCo10OkPath = path.join(tmpDir, "brco10_ok.xml");
+    const brS08FailPath = path.join(tmpDir, "brs08_fail.xml");
+    const brS08OkPath = path.join(tmpDir, "brs08_ok.xml");
+
+    fs.writeFileSync(brCo10FailPath, mkInv({ id: "SECRET-INV-998877", seller: "Confidential Corp GmbH", linesXml: linesFail, bt106: "39.54", bt109: "39.54", bt116: "39.54", bt112: "47.05", bt115: "47.05" }));
+    fs.writeFileSync(brCo10OkPath, mkInv({ id: "OK-1", seller: "Muster GmbH", linesXml: linesPos, acXml: acBg20, bt106: "44.83", bt107: "5.30", bt109: "39.53", bt116: "39.53", bt112: "47.04", bt115: "47.04" }));
+    fs.writeFileSync(brS08FailPath, mkInv({ id: "S08-FAIL", seller: "Confidential Corp GmbH", linesXml: linesPos, acXml: acBg20, bt106: "44.83", bt107: "5.30", bt109: "39.53", bt116: "44.83", bt112: "47.04", bt115: "47.04" }));
+    fs.writeFileSync(brS08OkPath, mkInv({ id: "S08-OK", seller: "Muster GmbH", linesXml: linesPos, acXml: acBg20, bt106: "44.83", bt107: "5.30", bt109: "39.53", bt116: "39.53", bt112: "47.04", bt115: "47.04" }));
+
+    const offlineEnv = { ...process.env, LIEBREICH_BASE_URL: "http://127.0.0.1:1" };
+
+    const rFail10 = await runCli(["xrechnung-local", brCo10FailPath, "--json"], { env: offlineEnv });
+    assert.equal(rFail10.status, 1);
+    const ids10 = new Set(JSON.parse(rFail10.stdout).findings.map((f) => f.rule_id));
+    assert.ok(ids10.has("BR-CO-10"), "Must catch exact 1-cent BR-CO-10 (39.53 vs 39.54)");
+    assert.ok(ids10.has("BR-S-08"), "Must catch BR-S-08 when BT-116=39.54 != 39.53");
+
+    const rOk10 = await runCli(["xrechnung-local", brCo10OkPath, "--json"], { env: offlineEnv });
+    assert.equal(rOk10.status, 0, rOk10.stdout);
+
+    const rFail08 = await runCli(["xrechnung-local", brS08FailPath, "--json"], { env: offlineEnv });
+    assert.equal(rFail08.status, 1);
+    const ids08 = new Set(JSON.parse(rFail08.stdout).findings.map((f) => f.rule_id));
+    assert.ok(ids08.has("BR-S-08"));
+    assert.ok(ids08.has("BR-CO-17"));
+    assert.ok(ids08.has("BR-S-09"));
+
+    const rOk08 = await runCli(["xrechnung-local", brS08OkPath, "--json"], { env: offlineEnv });
+    assert.equal(rOk08.status, 0, rOk08.stdout);
+
+    // --erp-ticket MUST contain rule codes, ZIP URL, 19 EUR diagnose link, and ZERO PII / path / customer amounts
+    const rTicket = await runCli(["xrechnung-local", "--erp-ticket", brCo10FailPath], { env: offlineEnv });
+    assert.equal(rTicket.status, 1);
+    assert.match(rTicket.stdout, /BR-CO-10/);
+    assert.match(rTicket.stdout, /BR-S-08/);
+    assert.match(rTicket.stdout, /https:\/\/liebreichsoftware\.com\/downloads\/BR-CO-10-reproducer\.zip/);
+    assert.match(rTicket.stdout, /https:\/\/liebreichsoftware\.com\/downloads\/BR-S-08-reproducer\.zip/);
+    assert.match(rTicket.stdout, /code=BR-CO-10&src=erp-ticket#diagnose-ohne-rechnung/);
+    for (const secret of [tmpDir, "private_invoice_brco10_fail", "SECRET-INV-998877", "Confidential Corp GmbH", "Secret Buyer AG", "secret-person@private-corp.example", "DE89370400440532013000", "DE999999999", "39.53", "39.54", "47.05"]) {
+      assert.ok(!rTicket.stdout.includes(secret), `--erp-ticket leaked forbidden token: ${secret}`);
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

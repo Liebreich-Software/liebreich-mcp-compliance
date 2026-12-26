@@ -22,8 +22,9 @@ export const RULE_DOC_URLS = Object.freeze({
   "BR-CO-14": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
   "BR-CO-15": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-15/",
   "BR-CO-16": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
-  "BR-S-08": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-S-08": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-s-08/",
   "BR-S-09": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
+  "BR-CO-17": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-17/",
   "BR-DE-1": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/",
   "BR-DE-01": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/",
   "BR-DE-18": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-de-1-zahlungsbedingungen/",
@@ -179,13 +180,190 @@ function getFirstText(xml, localTag) {
   return blocks[0].replace(/<[^>]+>/g, "").trim();
 }
 
-function toCents(raw) {
-  const s = String(raw || "").trim().replace(",", ".");
-  if (!/^-?\d+(?:\.\d+)?$/.test(s)) return null;
-  const val = Number(s);
-  if (!Number.isFinite(val)) return null;
-  return Math.round(val * 100);
+export const REPRODUCER_URLS = Object.freeze({
+  "BR-CO-10": "https://liebreichsoftware.com/downloads/BR-CO-10-reproducer.zip",
+  "BR-S-08": "https://liebreichsoftware.com/downloads/BR-S-08-reproducer.zip",
+});
+
+export function buildDiagnoseUrl(ruleId) {
+  const code = encodeURIComponent(String(ruleId || "BR-CO-10").trim().toUpperCase());
+  return `https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?code=${code}&src=erp-ticket#diagnose-ohne-rechnung`;
 }
+
+function getErpStructureHint(ruleId) {
+  const code = String(ruleId || "").trim().toUpperCase();
+  if (code === "BR-CO-10") {
+    return {
+      expected: "BT-106 = Summe(BT-131) exakt auf den Cent (keine 0,01-€-Toleranz). Dokument-Rabatte sauber als BG-20 / BT-107 ausweisen (BT-109 = BT-106 - BT-107 + BT-108) oder als negative Menge mit positivem Einzelpreis (BR-27-konform).",
+      actual: "Gemeldete Kopfsumme BT-106 weicht von der rechnerischen Summe der Positions-Nettobeträge (BT-131) ab (typisch bei Rabatt-/Rundungsdifferenzen zwischen Positionen und Kopfwert).",
+      bt: "BT-106 / BT-131 / BG-20",
+    };
+  }
+  if (code === "BR-S-08") {
+    return {
+      expected: "Je Steuersatz BT-119 (Kategorie 'S') gilt: BT-116 = Summe(BT-131) + Summe(BG-21 Zuschläge) - Summe(BG-20 Nachlässe). Anschließend BT-117 = kaufmännisch gerundet(BT-116 * BT-119 / 100) gemäß BR-CO-17 / BR-S-09.",
+      actual: "Gemeldete Steuerbemessungsgrundlage BT-116 (BG-23) weicht von der berechneten Netto-Steuerbasis ab (häufig werden BG-20-Dokumentnachlässe oder BG-21-Zuschläge in BT-116 nicht berücksichtigt).",
+      bt: "BT-116 / BG-20 / BG-21 / BG-23",
+    };
+  }
+  if (code === "BR-CO-17" || code === "BR-S-09") {
+    return {
+      expected: "Je USt.-Aufschlüsselung (BG-23) gilt: BT-117 = kaufmännisch gerundet(BT-116 * BT-119 / 100) auf zwei Nachkommastellen (HALF_UP oder HALF_EVEN).",
+      actual: "Gemeldeter Kategorie-Steuerbetrag BT-117 weicht vom erwarteten Wert aus Bemessungsgrundlage BT-116 und Steuersatz BT-119 ab (oft Folgefehler nach BR-S-08).",
+      bt: "BT-117 / BT-116 / BT-119",
+    };
+  }
+  return {
+    expected: `Regel ${code} muss gemäß EN 16931 / XRechnung 3.0.2 exakt erfüllt sein (Details im verlinkten Leitfaden).`,
+    actual: `Lokale Prüfung hat einen Verstoß gegen ${code} festgestellt (ohne Ausgabe von Kundenbeträgen, Belegnummern oder Dateipfaden).`,
+    bt: "EN 16931",
+  };
+}
+
+/**
+ * Zero-PII, zero-path, zero-customer-amount German ERP support acceptance template.
+ * Intentionally omits file paths, invoice IDs, party names, IBANs, VAT IDs, and monetary values.
+ */
+export function buildErpTicketTemplate(results) {
+  const arr = Array.isArray(results) ? results : [results];
+  const ruleOrder = [];
+  const seen = new Set();
+  const priority = ["BR-CO-10", "BR-S-08", "BR-CO-17", "BR-S-09"];
+  for (const p of priority) {
+    if (arr.some((r) => (r.findings || []).some((f) => f.severity === "ERROR" && String(f.rule_id || "").toUpperCase() === p))) {
+      seen.add(p);
+      ruleOrder.push(p);
+    }
+  }
+  for (const r of arr) {
+    for (const f of r.findings || []) {
+      if (f.severity !== "ERROR") continue;
+      const code = String(f.rule_id || "").trim().toUpperCase();
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        ruleOrder.push(code);
+      }
+    }
+  }
+  if (!ruleOrder.length) {
+    return [
+      "Keine blockierenden EN-16931-/XRechnung-Fehler gefunden — kein ERP-Abnahmeticket erforderlich.",
+      "(Zero-PII-Ausgabe: keine Dateipfade, keine Kundendaten, keine Beträge.)",
+    ].join("\n");
+  }
+  const primary = ruleOrder[0];
+  const lines = [
+    `Betreff: ERP-Abnahmeticket — ${ruleOrder.join(" / ")} im XRechnung-/ZUGFeRD-Export (EN 16931)`,
+    "",
+    "Guten Tag,",
+    "",
+    `bei der lokalen Zero-Egress-Prüfung unseres E-Rechnungsexports wurden folgende Regelverstöße festgestellt: ${ruleOrder.join(", ")}.`,
+    "Dieses Ticket enthält bewusst keine Originalrechnung, keine Dateipfade, keine Beleg-/Kundendaten und keine Kundenbeträge (Zero-PII).",
+    "",
+    "Betroffene Regeln (Soll- vs. Ist-Struktur):",
+  ];
+  for (const code of ruleOrder) {
+    const h = getErpStructureHint(code);
+    lines.push(
+      "",
+      `[${code}] (${h.bt})`,
+      `  Soll-Struktur : ${h.expected}`,
+      `  Ist-Struktur  : ${h.actual}`,
+      `  Leitfaden     : ${resolveRuleDocUrl(code)}`,
+    );
+    if (Object.prototype.hasOwnProperty.call(REPRODUCER_URLS, code)) {
+      lines.push(`  Reproduzierer : ${REPRODUCER_URLS[code]}`);
+    }
+  }
+  lines.push(
+    "",
+    "Abnahmekriterium für den ERP-Fix:",
+    "- Alle betroffenen Regeln müssen je Regelcode exakt bestanden werden (0 Cent Toleranz bei BT-106/BT-109/BT-112/BT-115; exakte BG-23-Basis für BR-S-08).",
+    "- Synthetischen Reproduzierer (falls oben verlinkt) als Regressionstest in die Export-Abnahme aufnehmen.",
+    "",
+    `Optional (ohne Rechnungs-Upload, 19 € Endpreis § 19 UStG, keine USt.-Ausweisung): ${buildDiagnoseUrl(primary)}`,
+  );
+  return lines.join("\n");
+}
+
+/** Exact arbitrary-precision scaled decimal parser (zero IEEE-754 float drift). */
+function parseDecimalScaled(raw) {
+  const s = String(raw || "").trim().replace(",", ".");
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(s);
+  if (!m) return null;
+  const neg = m[1] === "-";
+  const frac = m[3] || "";
+  const val = BigInt(m[2] + frac);
+  return { val: neg && val !== 0n ? -val : val, scale: frac.length };
+}
+
+function addDecimals(a, b) {
+  if (a.scale === b.scale) return { val: a.val + b.val, scale: a.scale };
+  if (a.scale > b.scale) return { val: a.val + b.val * (10n ** BigInt(a.scale - b.scale)), scale: a.scale };
+  return { val: a.val * (10n ** BigInt(b.scale - a.scale)) + b.val, scale: b.scale };
+}
+
+function subDecimals(a, b) {
+  return addDecimals(a, { val: -b.val, scale: b.scale });
+}
+
+function mulDecimals(a, b) {
+  return { val: a.val * b.val, scale: a.scale + b.scale };
+}
+
+function decEq(a, b) {
+  const diff = subDecimals(a, b);
+  return diff.val === 0n;
+}
+
+function roundToCentsModes(d) {
+  if (d.scale <= 2) {
+    const c = d.val * (10n ** BigInt(2 - d.scale));
+    return { halfUp: c, halfEven: c };
+  }
+  const factor = 10n ** BigInt(d.scale - 2);
+  const neg = d.val < 0n;
+  const absVal = neg ? -d.val : d.val;
+  const q = absVal / factor;
+  const r = absVal % factor;
+  const twiceR = r * 2n;
+  let hu = q;
+  let he = q;
+  if (twiceR > factor) {
+    hu = q + 1n;
+    he = q + 1n;
+  } else if (twiceR === factor) {
+    hu = q + 1n;
+    he = q % 2n === 1n ? q + 1n : q;
+  }
+  return { halfUp: neg ? -hu : hu, halfEven: neg ? -he : he };
+}
+
+function normRateKey(raw) {
+  const d = parseDecimalScaled(raw);
+  if (!d) return null;
+  const modes = roundToCentsModes(d);
+  return String(modes.halfUp);
+}
+
+function formatCentsBigInt(cents) {
+  const neg = cents < 0n;
+  const abs = neg ? -cents : cents;
+  return `${neg ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}`;
+}
+
+function parseCentsExact(raw) {
+  const d = parseDecimalScaled(raw);
+  if (!d) return null;
+  return roundToCentsModes(d).halfUp;
+}
+
+function stripElementBlocks(xml, localTag) {
+  const re = new RegExp(`<(?:[A-Za-z0-9_.-]+:)?${localTag}\\b[^>]*>[\\s\\S]*?</(?:[A-Za-z0-9_.-]+:)?${localTag}>`, "g");
+  return xml.replace(re, "");
+}
+
+const ZERO_DEC = { val: 0n, scale: 2 };
 
 export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "auto" } = {}) {
   const findings = [];
@@ -248,11 +426,18 @@ export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "a
   let paymentCode = "";
   let iban = "";
   let lineExtTotal = null;
+  let allowanceTotal = 0n;
+  let chargeTotal = 0n;
   let taxExclTotal = null;
   let taxTotalAmt = null;
   let taxInclTotal = null;
+  let prepaidAmt = 0n;
+  let roundingAmt = 0n;
   let payableAmt = null;
-  let lineSums = [];
+  const lineSums = [];
+  const lineVatItems = [];
+  const docAllowanceCharges = [];
+  const taxSubtotals = [];
 
   if (isUbl) {
     specId = getFirstText(rawXml, "CustomizationID");
@@ -280,19 +465,52 @@ export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "a
     const acctBlock = getBlocks(pmBlock, "PayeeFinancialAccount")[0] || "";
     iban = getFirstText(acctBlock, "ID");
 
-    const taxTotBlock = getBlocks(rawXml, "TaxTotal")[0] || "";
-    taxTotalAmt = toCents(getFirstText(taxTotBlock, "TaxAmount"));
+    const headerXml = stripElementBlocks(stripElementBlocks(rawXml, "InvoiceLine"), "CreditNoteLine");
+    for (const acBlock of getBlocks(headerXml, "AllowanceCharge")) {
+      const indRaw = getFirstText(acBlock, "ChargeIndicator").toLowerCase();
+      if (indRaw !== "true" && indRaw !== "1" && indRaw !== "false" && indRaw !== "0") continue;
+      const isCharge = indRaw === "true" || indRaw === "1";
+      const tcBlock = getBlocks(acBlock, "TaxCategory")[0] || "";
+      const acCat = getFirstText(tcBlock, "ID").toUpperCase();
+      const acRateKey = normRateKey(getFirstText(tcBlock, "Percent"));
+      const acAmt = parseDecimalScaled(getFirstText(acBlock, "Amount"));
+      docAllowanceCharges.push({ isCharge, cat: acCat, rateKey: acRateKey, amt: acAmt });
+    }
 
-    const monBlock = getBlocks(rawXml, "LegalMonetaryTotal")[0] || "";
-    lineExtTotal = toCents(getFirstText(monBlock, "LineExtensionAmount"));
-    taxExclTotal = toCents(getFirstText(monBlock, "TaxExclusiveAmount"));
-    taxInclTotal = toCents(getFirstText(monBlock, "TaxInclusiveAmount"));
-    payableAmt = toCents(getFirstText(monBlock, "PayableAmount"));
+    const taxTotBlocks = getBlocks(headerXml, "TaxTotal");
+    const taxTotBlock = taxTotBlocks[0] || "";
+    taxTotalAmt = parseCentsExact(getFirstText(taxTotBlock, "TaxAmount"));
+    for (const tt of taxTotBlocks) {
+      for (const sub of getBlocks(tt, "TaxSubtotal")) {
+        const tcBlock = getBlocks(sub, "TaxCategory")[0] || "";
+        const stCat = getFirstText(tcBlock, "ID").toUpperCase();
+        const stRateDec = parseDecimalScaled(getFirstText(tcBlock, "Percent"));
+        const stRateKey = stRateDec ? String(roundToCentsModes(stRateDec).halfUp) : null;
+        const stTaxable = parseDecimalScaled(getFirstText(sub, "TaxableAmount"));
+        const stTax = parseDecimalScaled(getFirstText(sub, "TaxAmount"));
+        taxSubtotals.push({ cat: stCat, rateDec: stRateDec, rateKey: stRateKey, taxable: stTaxable, tax: stTax });
+      }
+    }
+
+    const monBlock = getBlocks(headerXml, "LegalMonetaryTotal")[0] || "";
+    lineExtTotal = parseCentsExact(getFirstText(monBlock, "LineExtensionAmount"));
+    allowanceTotal = parseCentsExact(getFirstText(monBlock, "AllowanceTotalAmount")) ?? 0n;
+    chargeTotal = parseCentsExact(getFirstText(monBlock, "ChargeTotalAmount")) ?? 0n;
+    taxExclTotal = parseCentsExact(getFirstText(monBlock, "TaxExclusiveAmount"));
+    taxInclTotal = parseCentsExact(getFirstText(monBlock, "TaxInclusiveAmount"));
+    prepaidAmt = parseCentsExact(getFirstText(monBlock, "PrepaidAmount")) ?? 0n;
+    roundingAmt = parseCentsExact(getFirstText(monBlock, "PayableRoundingAmount")) ?? 0n;
+    payableAmt = parseCentsExact(getFirstText(monBlock, "PayableAmount"));
 
     const lineTag = rootLocal === "CreditNote" ? "CreditNoteLine" : "InvoiceLine";
     for (const lb of getBlocks(rawXml, lineTag)) {
-      const c = toCents(getFirstText(lb, "LineExtensionAmount"));
-      if (c !== null) lineSums.push(c);
+      const amtDec = parseDecimalScaled(getFirstText(lb, "LineExtensionAmount"));
+      if (amtDec !== null) lineSums.push(roundToCentsModes(amtDec).halfUp);
+      const itemBlock = getBlocks(lb, "Item")[0] || "";
+      const ctcBlock = getBlocks(itemBlock, "ClassifiedTaxCategory")[0] || "";
+      const lnCat = getFirstText(ctcBlock, "ID").toUpperCase();
+      const lnRateKey = normRateKey(getFirstText(ctcBlock, "Percent"));
+      lineVatItems.push({ cat: lnCat, rateKey: lnRateKey, amt: amtDec });
     }
   } else {
     specId = getFirstText(rawXml, "GuidelineSpecifiedDocumentContextParameter") ? getFirstText(getBlocks(rawXml, "GuidelineSpecifiedDocumentContextParameter")[0] || "", "ID") : "";
@@ -322,16 +540,46 @@ export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "a
     paymentCode = getFirstText(pm, "TypeCode");
     iban = getFirstText(getBlocks(pm, "PayeePartyCreditorFinancialAccount")[0] || "", "IBANID");
 
+    for (const acBlock of getBlocks(set, "SpecifiedTradeAllowanceCharge")) {
+      const indBlock = getBlocks(acBlock, "ChargeIndicator")[0] || "";
+      const indRaw = getFirstText(indBlock, "Indicator").toLowerCase();
+      if (indRaw !== "true" && indRaw !== "1" && indRaw !== "false" && indRaw !== "0") continue;
+      const isCharge = indRaw === "true" || indRaw === "1";
+      const ttBlock = getBlocks(acBlock, "CategoryTradeTax")[0] || "";
+      const acCat = getFirstText(ttBlock, "CategoryCode").toUpperCase();
+      const acRateKey = normRateKey(getFirstText(ttBlock, "RateApplicablePercent"));
+      const acAmt = parseDecimalScaled(getFirstText(acBlock, "ActualAmount"));
+      docAllowanceCharges.push({ isCharge, cat: acCat, rateKey: acRateKey, amt: acAmt });
+    }
+
+    for (const taxBlock of getBlocks(set, "ApplicableTradeTax")) {
+      const stCat = getFirstText(taxBlock, "CategoryCode").toUpperCase();
+      const stRateDec = parseDecimalScaled(getFirstText(taxBlock, "RateApplicablePercent"));
+      const stRateKey = stRateDec ? String(roundToCentsModes(stRateDec).halfUp) : null;
+      const stTaxable = parseDecimalScaled(getFirstText(taxBlock, "BasisAmount"));
+      const stTax = parseDecimalScaled(getFirstText(taxBlock, "CalculatedAmount"));
+      taxSubtotals.push({ cat: stCat, rateDec: stRateDec, rateKey: stRateKey, taxable: stTaxable, tax: stTax });
+    }
+
     const sum = getBlocks(set, "SpecifiedTradeSettlementHeaderMonetarySummation")[0] || "";
-    lineExtTotal = toCents(getFirstText(sum, "LineTotalAmount"));
-    taxExclTotal = toCents(getFirstText(sum, "TaxBasisTotalAmount"));
-    taxTotalAmt = toCents(getFirstText(sum, "TaxTotalAmount"));
-    taxInclTotal = toCents(getFirstText(sum, "GrandTotalAmount"));
-    payableAmt = toCents(getFirstText(sum, "DuePayableAmount"));
+    lineExtTotal = parseCentsExact(getFirstText(sum, "LineTotalAmount"));
+    allowanceTotal = parseCentsExact(getFirstText(sum, "AllowanceTotalAmount")) ?? 0n;
+    chargeTotal = parseCentsExact(getFirstText(sum, "ChargeTotalAmount")) ?? 0n;
+    taxExclTotal = parseCentsExact(getFirstText(sum, "TaxBasisTotalAmount"));
+    taxTotalAmt = parseCentsExact(getFirstText(sum, "TaxTotalAmount"));
+    taxInclTotal = parseCentsExact(getFirstText(sum, "GrandTotalAmount"));
+    prepaidAmt = parseCentsExact(getFirstText(sum, "TotalPrepaidAmount")) ?? 0n;
+    roundingAmt = parseCentsExact(getFirstText(sum, "RoundingAmount")) ?? 0n;
+    payableAmt = parseCentsExact(getFirstText(sum, "DuePayableAmount"));
 
     for (const lb of getBlocks(rawXml, "IncludedSupplyChainTradeLineItem")) {
-      const c = toCents(getFirstText(lb, "LineTotalAmount"));
-      if (c !== null) lineSums.push(c);
+      const amtDec = parseDecimalScaled(getFirstText(lb, "LineTotalAmount"));
+      if (amtDec !== null) lineSums.push(roundToCentsModes(amtDec).halfUp);
+      const lSet = getBlocks(lb, "SpecifiedLineTradeSettlement")[0] || "";
+      const lTax = getBlocks(lSet, "ApplicableTradeTax")[0] || "";
+      const lnCat = getFirstText(lTax, "CategoryCode").toUpperCase();
+      const lnRateKey = normRateKey(getFirstText(lTax, "RateApplicablePercent"));
+      lineVatItems.push({ cat: lnCat, rateKey: lnRateKey, amt: amtDec });
     }
   }
 
@@ -353,23 +601,126 @@ export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "a
   if (!/^[A-Z]{2}$/.test(buyerCountry)) add("BR-11", "ERROR", "BT-55", "Missing buyer country code", "Buyer country code (BT-55) must be ISO 3166-1 alpha-2.", "Set buyer country code (e.g., DE).");
   if (!lineSums.length) add("BR-16", "ERROR", "BG-25", "No invoice lines found", "At least one invoice line (BG-25) is required.", "Include at least one invoice line item.");
 
-  // Arithmetic rules (BR-CO-10, BR-CO-13, BR-CO-15)
+  // Exact BigInt cent arithmetic rules (BR-CO-10, BR-CO-13, BR-CO-15, BR-CO-16 — zero 1-cent tolerance)
   if (lineSums.length && lineExtTotal !== null) {
-    const sumLines = lineSums.reduce((a, b) => a + b, 0);
-    if (Math.abs(sumLines - lineExtTotal) > 1) {
-      add("BR-CO-10", "ERROR", "BT-106", "Line total mismatch", `Sum of invoice lines (${(sumLines / 100).toFixed(2)}) != BT-106 (${(lineExtTotal / 100).toFixed(2)}).`, "Recalculate BT-106 as exact sum of line net amounts.");
+    const sumLines = lineSums.reduce((a, b) => a + b, 0n);
+    if (sumLines !== lineExtTotal) {
+      add("BR-CO-10", "ERROR", "BT-106", "Line total mismatch", `Sum of invoice lines (${formatCentsBigInt(sumLines)}) != BT-106 (${formatCentsBigInt(lineExtTotal)}).`, "Recalculate BT-106 as exact sum of line net amounts.");
+    }
+  }
+  if (lineExtTotal !== null && taxExclTotal !== null) {
+    const expectedTaxExcl = lineExtTotal - allowanceTotal + chargeTotal;
+    if (expectedTaxExcl !== taxExclTotal) {
+      add(
+        "BR-CO-13",
+        "ERROR",
+        "BT-109",
+        "Tax exclusive amount mismatch (BR-CO-13)",
+        `BT-106 (${formatCentsBigInt(lineExtTotal)}) - BT-107 (${formatCentsBigInt(allowanceTotal)}) + BT-108 (${formatCentsBigInt(chargeTotal)}) != BT-109 (${formatCentsBigInt(taxExclTotal)}).`,
+        "Ensure BT-109 equals BT-106 - AllowanceTotal (BT-107) + ChargeTotal (BT-108)."
+      );
     }
   }
   if (taxExclTotal !== null && taxTotalAmt !== null && taxInclTotal !== null) {
-    if (Math.abs(taxExclTotal + taxTotalAmt - taxInclTotal) > 1) {
+    if (taxExclTotal + taxTotalAmt !== taxInclTotal) {
       add(
         "BR-CO-15",
         "ERROR",
         "BT-112",
         "Tax inclusive total mismatch (BR-CO-15)",
-        `BT-109 (${(taxExclTotal / 100).toFixed(2)}) + BT-110 (${(taxTotalAmt / 100).toFixed(2)}) != BT-112 (${(taxInclTotal / 100).toFixed(2)}).`,
+        `BT-109 (${formatCentsBigInt(taxExclTotal)}) + BT-110 (${formatCentsBigInt(taxTotalAmt)}) != BT-112 (${formatCentsBigInt(taxInclTotal)}).`,
         "Ensure BT-112 (TaxInclusiveAmount / GrandTotalAmount) equals BT-109 + BT-110."
       );
+    }
+  }
+  if (taxInclTotal !== null && payableAmt !== null) {
+    const expectedPayable = taxInclTotal - prepaidAmt + roundingAmt;
+    if (expectedPayable !== payableAmt) {
+      add(
+        "BR-CO-16",
+        "ERROR",
+        "BT-115",
+        "Payable amount mismatch (BR-CO-16)",
+        `BT-112 (${formatCentsBigInt(taxInclTotal)}) - BT-113 (${formatCentsBigInt(prepaidAmt)}) + BT-114 (${formatCentsBigInt(roundingAmt)}) != BT-115 (${formatCentsBigInt(payableAmt)}).`,
+        "Ensure BT-115 (PayableAmount / DuePayableAmount) equals BT-112 - Prepaid + Rounding."
+      );
+    }
+  }
+
+  // EN 16931 BG-23 VAT breakdown checks (BR-CO-17, BR-S-08, BR-S-09) — exact parity with live web validator
+  if (taxSubtotals.length) {
+    const sLinesComplete = lineVatItems.every((x) => x.cat !== "S" || (x.rateKey !== null && x.amt !== null));
+    const hasSLines = lineVatItems.some((x) => x.cat === "S");
+    const sAcComplete = docAllowanceCharges.every((x) => x.cat !== "S" || (x.rateKey !== null && x.amt !== null));
+    const sSubByRate = new Map();
+    let brCo17Fired = false;
+    let brS09Fired = false;
+
+    for (const st of taxSubtotals) {
+      if (st.rateKey === null || st.taxable === null) continue;
+      if (st.cat === "S") {
+        const prev = sSubByRate.get(st.rateKey) || ZERO_DEC;
+        sSubByRate.set(st.rateKey, addDecimals(prev, st.taxable));
+      }
+      if (st.tax !== null && st.rateDec !== null) {
+        const prod = mulDecimals(st.taxable, st.rateDec);
+        const div100 = { val: prod.val, scale: prod.scale + 2 };
+        const expModes = roundToCentsModes(div100);
+        const actCents = roundToCentsModes(st.tax).halfUp;
+        if (actCents !== expModes.halfUp && actCents !== expModes.halfEven) {
+          if (!brCo17Fired) {
+            add(
+              "BR-CO-17",
+              "ERROR",
+              "BT-117",
+              "VAT breakdown tax amount mismatch (BR-CO-17)",
+              `BT-117 (${formatCentsBigInt(actCents)}) != rounded BT-116 * BT-119 / 100 (${formatCentsBigInt(expModes.halfUp)}).`,
+              "Recalculate BT-117 per BG-23 VAT breakdown from corrected taxable base BT-116 and rate BT-119."
+            );
+            brCo17Fired = true;
+          }
+          if (st.cat === "S" && !brS09Fired) {
+            add(
+              "BR-S-09",
+              "ERROR",
+              "BT-117",
+              "Standard-rated VAT amount mismatch (BR-S-09)",
+              `Category 'S' BT-117 (${formatCentsBigInt(actCents)}) != rounded BT-116 * BT-119 / 100 (${formatCentsBigInt(expModes.halfUp)}).`,
+              "Recalculate category 'S' BT-117 as rounded BT-116 * BT-119 / 100."
+            );
+            brS09Fired = true;
+          }
+        }
+      }
+    }
+
+    if (sSubByRate.size && hasSLines && sLinesComplete && sAcComplete) {
+      for (const [rateKey, actualBasis] of sSubByRate.entries()) {
+        let expectedBasis = ZERO_DEC;
+        for (const li of lineVatItems) {
+          if (li.cat === "S" && li.rateKey === rateKey && li.amt !== null) {
+            expectedBasis = addDecimals(expectedBasis, li.amt);
+          }
+        }
+        for (const ac of docAllowanceCharges) {
+          if (ac.cat === "S" && ac.rateKey === rateKey && ac.amt !== null) {
+            expectedBasis = ac.isCharge ? addDecimals(expectedBasis, ac.amt) : subDecimals(expectedBasis, ac.amt);
+          }
+        }
+        const expModes = roundToCentsModes(expectedBasis);
+        const actCents = roundToCentsModes(actualBasis).halfUp;
+        if (actCents !== expModes.halfUp && actCents !== expModes.halfEven) {
+          add(
+            "BR-S-08",
+            "ERROR",
+            "BT-116",
+            "Standard-rated taxable base mismatch (BR-S-08)",
+            `Category 'S' BT-116 (${formatCentsBigInt(actCents)}) != sum(BT-131) + BG-21 - BG-20 (${formatCentsBigInt(expModes.halfUp)}).`,
+            "Include all category 'S' BG-20 document allowances (subtract) and BG-21 charges (add) in BT-116."
+          );
+          break;
+        }
+      }
     }
   }
   if (iban && !validateIban(iban)) {
@@ -423,7 +774,7 @@ export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "a
     invoiceId: invId,
     issueDate,
     currency,
-    payableAmount: payableAmt !== null ? Number((payableAmt / 100).toFixed(2)) : null,
+    payableAmount: payableAmt !== null ? Number(formatCentsBigInt(payableAmt)) : null,
   });
 }
 
@@ -478,19 +829,26 @@ export function validateLocalInvoiceFile(filePath, { profile = "auto" } = {}) {
 
 export function runLocalValidatorCli(argv = process.argv.slice(2)) {
   let asJson = false;
+  let erpTicket = false;
   let profile = "auto";
   const files = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--json") asJson = true;
+    else if (a === "--erp-ticket") erpTicket = true;
     else if (a === "--profile" && argv[i + 1]) {
       profile = argv[i + 1];
       i += 1;
     } else if (a === "-h" || a === "--help") {
       console.log(`Liebreich Zero-Egress Local XRechnung 3.0.2 / ZUGFeRD 2.3 / EN 16931 Validator
 Usage:
-  xrechnung-en16931-check <invoice.xml|zugferd.pdf> [...] [--profile auto|xrechnung-3.0|en16931] [--json]
-  npx -y liebreich-mcp-compliance xrechnung-local <invoice.xml|zugferd.pdf> [--json]
+  xrechnung-en16931-check <invoice.xml|zugferd.pdf> [...] [--profile auto|xrechnung-3.0|en16931] [--json] [--erp-ticket]
+  npx -y liebreich-mcp-compliance xrechnung-local <invoice.xml|zugferd.pdf> [--json] [--erp-ticket]
+
+Flags:
+  --profile <auto|xrechnung-3.0|en16931>  Validation profile (default: auto)
+  --json                                  Emit machine-readable JSON
+  --erp-ticket                            Emit a zero-PII, zero-path, zero-amount German ERP support acceptance template
 
 100% local offline validation — 0 network calls, 0 bytes uploaded (GDPR / GoBD-safe).`);
       return 0;
@@ -499,7 +857,7 @@ Usage:
     }
   }
   if (!files.length) {
-    console.error("Usage: xrechnung-en16931-check <invoice.xml|zugferd.pdf> [--profile auto|xrechnung-3.0|en16931] [--json]");
+    console.error("Usage: xrechnung-en16931-check <invoice.xml|zugferd.pdf> [--profile auto|xrechnung-3.0|en16931] [--json] [--erp-ticket]");
     return 2;
   }
   const results = [];
@@ -512,6 +870,16 @@ Usage:
     const res = validateLocalInvoiceFile(fp, { profile });
     if (!res.valid) allValid = false;
     results.push(res);
+  }
+  if (erpTicket) {
+    const ticket = buildErpTicketTemplate(results);
+    if (asJson) {
+      const failingRules = [...new Set(results.flatMap((r) => (r.findings || []).filter((f) => f.severity === "ERROR").map((f) => f.rule_id)))];
+      console.log(JSON.stringify({ zeroEgress: true, zeroPii: true, valid: allValid, failingRules, erpTicket: ticket }, null, 2));
+    } else {
+      console.log(ticket);
+    }
+    return allValid ? 0 : 1;
   }
   const out = results.length === 1 ? results[0] : { valid: allValid, zeroEgress: true, filesChecked: results.length, files: results };
   if (asJson) {
