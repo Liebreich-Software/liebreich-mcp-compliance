@@ -18,7 +18,7 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.4.4";
+const VERSION = "1.4.5";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
