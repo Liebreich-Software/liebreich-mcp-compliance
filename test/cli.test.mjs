@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(__dirname, "../bin/liebreich.mjs");
-const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €390 48h export fix (final, § 19 UStG) + KoSIT report -> https://liebreichsoftware.com/de/fixpaket-48h.html?paket=erechnung-fix-390#rechnungskauf-anfrage";
+const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €390 48h export fix (final, § 19 UStG) + KoSIT report -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/";
 
 async function withMockServer(handler, fn) {
   const server = http.createServer(handler);
