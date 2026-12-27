@@ -2,7 +2,7 @@
 
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
-[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.4.8-16a34a?style=flat-square)](https://liebreichsoftware.com/agents/)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.4.9-16a34a?style=flat-square)](https://liebreichsoftware.com/agents/)
 [![npm](https://img.shields.io/npm/v/liebreich-mcp-compliance?style=flat-square&color=cb3837)](https://www.npmjs.com/package/liebreich-mcp-compliance)
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
 [![mcptry](https://mcptry.com/badge/com.liebreichsoftware/compliance)](https://mcptry.com/servers/com.liebreichsoftware/compliance)
@@ -12,7 +12,7 @@
 
 Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, **Ed25519 proof verifier**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
 
-Deterministic public-source B2B enrichment & EU compliance with **14 primary-source tools** (including `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **23 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time final price per § 19 UStG, no VAT charged = 500 Pro calls, never expires)**.
+Deterministic public-source B2B enrichment & EU compliance with **14 primary-source tools** (including `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **23 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time · Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG. = 500 Pro calls, never expires)**.
 
 ---
 
@@ -95,7 +95,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 ---
 
-## 3. All 14 Live Deterministic MCP Tools (`npm @1.4.9` · `Registry @1.4.8`)
+## 3. All 14 Live Deterministic MCP Tools (`npm @1.4.9` · `Registry @1.4.9`)
 
 | # | Tool Name | What It Does |
 |---|---|---|
@@ -128,7 +128,7 @@ npx -y liebreich-mcp-compliance erechnung-check ./invoice.xml
 
 ## 4. Free Tier vs. €19 Prepaid Agent Wallet vs. €49/mo API Pro
 
-| Tier | Rate Limit | Contacts, Roles & HTML Fixes | Final Price (§ 19 UStG, no VAT charged) |
+| Tier | Rate Limit | Contacts, Roles & HTML Fixes | Final Price (Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.) |
 |---|---:|---|---|
 | **Free Public Tier** (Zero signup) | `8 req/min` | Full scores + first 2 fixes + preview contacts/roles | **€0** |
 | **Prepaid Agent & Dev Wallet** (`agent-credits-19`) | **`120 req/min`** | **Full unmasked contacts, roles & HTML fixes** · `500` Pro calls (`€0.038/call`) · **never expires** | **€19 one-time** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=agent-credits-19)) |
