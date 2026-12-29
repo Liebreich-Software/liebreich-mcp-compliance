@@ -1,8 +1,8 @@
-# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.4.9`)
+# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.5.0`)
 
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
-[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.4.9-16a34a?style=flat-square)](https://liebreichsoftware.com/agents/)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.5.0-16a34a?style=flat-square)](https://liebreichsoftware.com/agents/)
 [![npm](https://img.shields.io/npm/v/liebreich-mcp-compliance?style=flat-square&color=cb3837)](https://www.npmjs.com/package/liebreich-mcp-compliance)
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
 [![mcptry](https://mcptry.com/badge/com.liebreichsoftware/compliance)](https://mcptry.com/servers/com.liebreichsoftware/compliance)
@@ -12,7 +12,7 @@
 
 Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, **Ed25519 proof verifier**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
 
-Deterministic public-source B2B enrichment & EU compliance with **14 primary-source tools** (including `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **23 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time · Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG. = 500 Pro calls, never expires)**.
+Deterministic public-source B2B enrichment & EU compliance with **15 primary-source tools** (including `audit_cra_enisa_readiness` for EU CRA Art. 14 / ENISA EUVD + CISA KEV + EPSS and `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **23 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time · Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG. = 500 Pro calls, never expires)**.
 
 ---
 
@@ -80,6 +80,9 @@ npx -y liebreich-mcp-compliance audit https://example.com
 # 4-Layer NIS2 (§ 30 BSIG) & EU DORA Supplier KYB Dossier
 npx -y liebreich-mcp-compliance nis2 deutsche-boerse.com
 
+# EU CRA Art. 14 / ENISA EUVD + CISA KEV + EPSS Readiness Check (< 32 KiB, Ed25519 signed)
+npx -y liebreich-mcp-compliance cra CVE-2024-3400 --sbom --lockfile --cvd --repo-hash deadbeef01234567
+
 # Validate local XRechnung 3.0 / ZUGFeRD (EN 16931) XML or PDF strictly in RAM
 npx -y liebreich-mcp-compliance erechnung ./invoice.xml
 
@@ -95,7 +98,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 ---
 
-## 3. All 14 Live Deterministic MCP Tools (`npm @1.4.9` · `Registry @1.4.9`)
+## 3. All 15 Live Deterministic MCP Tools (`npm @1.5.0` · `Registry @1.5.0`)
 
 | # | Tool Name | What It Does |
 |---|---|---|
@@ -113,6 +116,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 | 12 | **`claim_agent_purchase`** | **Headless Agent Commerce (Step 2/2):** Exchange paid `session_id` + `claim_token` for your live `lb_live_...` API key directly in memory (accepted via `X-API-Key`, `X-Liebreich-Api-Key`, or `Authorization: Bearer`). |
 | 13 | **`get_agent_upgrade_checkout`** | **Autonomous Upgrade Handshake:** Create an instant Stripe Checkout URL + `claim_token` for `agent-credits-19` (€19 = 500 calls), `api-pro-49` (€49/mo), `radar-pro-39` (€39/mo), or `agency-299` (€299/mo) — all final prices (§ 19 UStG). |
 | 14 | **`explain_en16931_rule`** | **Deterministic EN 16931 / XRechnung 3.0.2 Rule Explainer:** Look up any of **26 canonical Auto-Fix rules** (`BR-DE-*`, `BR-CO-*`, `BR-AE-08`, `BR-E-10`, `PEPPOL-EN16931-R008/R010`) with UBL 2.1 + CII before/after XML snippets and direct links to our **23 German error-fix guides** (read-only, zero storage). |
+| 15 | **`audit_cra_enisa_readiness`** | **EU CRA Art. 14 / ENISA EUVD Readiness Check:** Cross-check public CVE IDs (`<= 250`) and zero-egress hygiene booleans against ENISA EUVD, CISA KEV & FIRST EPSS (`< 32 KiB` body limit, optional anonymized `repoHash`/`X-Liebreich-Repo-Hash`, Ed25519 signed, honest `enisaSrpSubmissionApiAvailable: false` — ENISA SRP requires manual EU Login + MFA). |
 
 ### Instant `LIEBREICH_API_KEY` Quickstart (`120 req/min`, Unmasked Fixes)
 ```bash

@@ -249,7 +249,7 @@ test("stdio MCP bridge appends red-only e-invoice remediation text content", asy
   });
 });
 
-test("CLI stdio MCP bridge proxies live initialize & tools/list (14 tools)", () => {
+test("CLI stdio MCP bridge proxies live initialize & tools/list (15 tools)", () => {
   const payload =
     JSON.stringify({
       jsonrpc: "2.0",
@@ -272,8 +272,58 @@ test("CLI stdio MCP bridge proxies live initialize & tools/list (14 tools)", () 
   assert.equal(lines[0].id, 1);
   assert.equal(lines[0].result.serverInfo.name, "liebreich-compliance-mcp");
   assert.equal(lines[1].id, 2);
-  assert.ok(lines[1].result.tools.length >= 13);
+  assert.ok(lines[1].result.tools.length >= 15);
   assert.ok(lines[1].result.tools.some((t) => t.name === "enrich_b2b_company"));
+  assert.ok(lines[1].result.tools.some((t) => t.name === "audit_cra_enisa_readiness"));
+});
+
+test("CLI cra sends zero-egress CVE payload + X-Liebreich-Repo-Hash and rejects bad inputs", async () => {
+  let capturedBody = null;
+  let capturedRepoHash = null;
+  await withMockServer(async (req, res) => {
+    capturedRepoHash = req.headers["x-liebreich-repo-hash"] || null;
+    capturedBody = JSON.parse(await readRequestBody(req));
+    res.writeHead(200, { "content-type": "application/json", "connection": "close" });
+    res.end(JSON.stringify({
+      tool: "cra-enisa-check",
+      craScore: 65,
+      grade: "F",
+      complianceStatus: "ARTICLE_14_IMMEDIATE_24H",
+      matchedCveCount: 1,
+      activeExploitsCount: 1,
+      highPriorityCount: 0,
+      degradedSources: [],
+      enisaSrpSubmissionApiAvailable: false,
+      proof: { alg: "Ed25519", kid: "lb-ed25519-test", payloadSha256: "a".repeat(64) },
+    }));
+  }, async (baseUrl) => {
+    const env = { ...process.env, LIEBREICH_BASE_URL: baseUrl };
+    const rOk = await runCli(
+      ["cra", "CVE-2024-3400", "--sbom", "--lockfile", "--cvd", "--product", "demo", "--repo-hash", "deadbeef01234567", "--json"],
+      { env }
+    );
+    assert.equal(rOk.status, 0, rOk.stderr);
+    assert.equal(capturedRepoHash, "deadbeef01234567");
+    assert.deepEqual(capturedBody.matchedCves, ["CVE-2024-3400"]);
+    assert.equal(capturedBody.hasFormalSbom, true);
+    assert.equal(capturedBody.hasPinnedLockfile, true);
+    assert.equal(capturedBody.hasCvdPolicy, true);
+    assert.equal(capturedBody.productName, "demo");
+    assert.equal("privatePackages" in capturedBody, false);
+    assert.equal(JSON.parse(rOk.stdout).enisaSrpSubmissionApiAvailable, false);
+
+    const rTxt = await runCli(["cra", "CVE-2024-3400"], { env });
+    assert.equal(rTxt.status, 0, rTxt.stderr);
+    assert.match(rTxt.stdout, /NOT AVAILABLE \(manual EU Login \+ MFA/);
+
+    const rBadCve = await runCli(["cra", "not-a-cve"], { env });
+    assert.equal(rBadCve.status, 2);
+    assert.match(rBadCve.stderr, /Invalid CVE ID/);
+
+    const rBadHash = await runCli(["cra", "CVE-2024-3400", "--repo-hash", "bad-secret!"], { env });
+    assert.equal(rBadHash.status, 2);
+    assert.match(rBadHash.stderr, /Invalid --repo-hash/);
+  });
 });
 
 test("CLI erechnung-check alias and HTTP 429 self-serve upgrade hint", async () => {

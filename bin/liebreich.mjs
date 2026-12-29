@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.4.9)
+ * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.5.0)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y liebreich-mcp-compliance enrich stripe.com
  *   npx -y liebreich-mcp-compliance audit https://example.com
+ *   npx -y liebreich-mcp-compliance cra CVE-2024-3400 --sbom --lockfile
  *   npx -y liebreich-mcp-compliance verify ./report.json [--offline]
  *   npx -y liebreich-mcp-compliance nis2 deutsche-boerse.com
  *   npx -y liebreich-mcp-compliance erechnung ./invoice.xml
@@ -18,7 +19,7 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.4.9";
+const VERSION = "1.5.0";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
@@ -72,8 +73,8 @@ function printQuotaUpgradeHint(status, data, retryAfter = null) {
   }
 }
 
-async function postJson(path, body, { includeAuth = true } = {}) {
-  const headers = buildHeaders("application/json");
+async function postJson(path, body, { includeAuth = true, extraHeaders = {} } = {}) {
+  const headers = { ...buildHeaders("application/json"), ...extraHeaders };
   if (!includeAuth) {
     delete headers["Authorization"];
     delete headers["X-API-Key"];
@@ -375,6 +376,9 @@ Usage:
   liebreich domain <domain>              SPF (10-lookup), DMARC, CAA, TLS, HTTP headers & RDAP grader
   liebreich vat <vat-or-lei>             Official EU Commission VIES VAT & GLEIF v1 ISO-17442 LEI verification
   liebreich cve <CVE-ID>                 CISA KEV + FIRST EPSS + NIST NVD deterministic SLA patch triage
+  liebreich cra [CVE-ID,...]             EU CRA Art. 14 / ENISA EUVD + CISA KEV + EPSS readiness check (< 32 KiB, Ed25519 signed)
+                                         Flags: --cve <ID>, --product <name>, --repo-hash <8-64 hex>, --sbom, --lockfile, --cvd,
+                                                --support-period, --update-signing, --srp-draft (honestly reports manual ENISA SRP)
   liebreich xrechnung-local <file>       100% ZERO-EGRESS offline XRechnung 3.0.2 / ZUGFeRD 2.3 / EN 16931 validator (alias: xrechnung)
   liebreich erechnung <file.xml|pdf>     XRechnung 3.0 (UBL/CII) & ZUGFeRD EN 16931 validation via RAM API (alias: erechnung-check)
   liebreich erechnung-check <file>       Alias for 'erechnung' (01.01.2027 German B2B e-invoice check)
@@ -432,6 +436,16 @@ function printSummary(cmd, data, remaining) {
     }
     if (data.quickFixCheckoutUrl) {
       console.log(`\n  Unlock all copy-paste HTML/server fixes (€39 one-time, ~15s): ${data.quickFixCheckoutUrl}`);
+    }
+  } else if (cmd === "cra") {
+    console.log(`\n=== EU CRA Art. 14 & ENISA EUVD Readiness: ${data.craScore}/100 (${data.grade}) — ${data.complianceStatus} ===`);
+    console.log(`  Matched CVEs     : ${data.matchedCveCount ?? 0} | Active Exploits: ${data.activeExploitsCount ?? 0} | High Priority: ${data.highPriorityCount ?? 0}`);
+    console.log(`  ENISA SRP API    : ${data.enisaSrpSubmissionApiAvailable ? "YES" : "NOT AVAILABLE (manual EU Login + MFA required on portal.cra-srp.enisa.europa.eu)"}`);
+    if (Array.isArray(data.degradedSources) && data.degradedSources.length) {
+      console.log(`  Degraded Sources : ${data.degradedSources.join(", ")}`);
+    }
+    if (data.proof && typeof data.proof === "object") {
+      console.log(`  Ed25519 Proof    : kid=${data.proof.kid} | sha256=${String(data.proof.payloadSha256 || "").slice(0, 16)}...`);
     }
   } else if (cmd === "verify") {
     console.log(`\n=== Ed25519 Proof-Carrying Attestation: ${data.valid ? "VALID" : "INVALID"} (${data.status}) ===`);
@@ -502,6 +516,84 @@ async function main() {
   if (cmd === "xrechnung-local" || cmd === "xrechnung") {
     const subArgs = rawArgs.slice(rawArgs.findIndex((x) => x.toLowerCase() === cmd) + 1);
     process.exit(runLocalValidatorCli(subArgs));
+  }
+
+  if (cmd === "cra") {
+    const craIdx = rawArgs.findIndex((x) => x.toLowerCase() === "cra");
+    const craArgs = rawArgs.slice(craIdx + 1);
+    const cveRe = /^CVE-\d{4}-\d{4,7}$/i;
+    const repoHashRe = /^[0-9a-fA-F]{8,64}$/;
+    const cves = [];
+    const payload = {
+      matchedCves: [],
+      hasFormalSbom: false,
+      hasPinnedLockfile: false,
+      hasCvdPolicy: false,
+      hasSupportPeriodDeclared: false,
+      hasUpdateSigning: false,
+      generateSrpDraft: false,
+    };
+    let repoHash = "";
+    for (let i = 0; i < craArgs.length; i += 1) {
+      const tok = craArgs[i];
+      if (tok === "--json") continue;
+      if (tok === "--sbom") payload.hasFormalSbom = true;
+      else if (tok === "--lockfile") payload.hasPinnedLockfile = true;
+      else if (tok === "--cvd") payload.hasCvdPolicy = true;
+      else if (tok === "--support-period") payload.hasSupportPeriodDeclared = true;
+      else if (tok === "--update-signing") payload.hasUpdateSigning = true;
+      else if (tok === "--srp-draft") payload.generateSrpDraft = true;
+      else if (tok === "--cve") {
+        const val = String(craArgs[i + 1] || "");
+        i += 1;
+        for (const part of val.split(",")) {
+          const clean = part.trim().toUpperCase();
+          if (clean) cves.push(clean);
+        }
+      } else if (tok === "--product") {
+        payload.productName = String(craArgs[i + 1] || "").trim().slice(0, 120);
+        i += 1;
+      } else if (tok === "--repo-hash") {
+        repoHash = String(craArgs[i + 1] || "").trim();
+        i += 1;
+      } else if (tok.startsWith("-")) {
+        console.error(`Unknown flag for 'cra': ${tok}`);
+        process.exit(2);
+      } else {
+        for (const part of tok.split(",")) {
+          const clean = part.trim().toUpperCase();
+          if (clean) cves.push(clean);
+        }
+      }
+    }
+    const invalidCve = cves.find((c) => !cveRe.test(c));
+    if (invalidCve) {
+      console.error(`Invalid CVE ID rejected (zero-egress guard): ${invalidCve}`);
+      process.exit(2);
+    }
+    if (repoHash && !repoHashRe.test(repoHash)) {
+      console.error("Invalid --repo-hash: must be an anonymized 8-64 character hex digest.");
+      process.exit(2);
+    }
+    payload.matchedCves = [...new Set(cves)].sort();
+    const extraHeaders = repoHash ? { "X-Liebreich-Repo-Hash": repoHash } : {};
+    const r = await postJson("/api/v1/cra-enisa-check", payload, { extraHeaders });
+    if (!r.ok) {
+      if (r.status === 429) {
+        printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+        console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
+      } else {
+        console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
+        printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+      }
+      process.exit(r.status === 402 ? 3 : 1);
+    }
+    if (asJson) {
+      console.log(JSON.stringify(r.data, null, 2));
+    } else {
+      printSummary("cra", r.data, r.remaining);
+    }
+    return;
   }
 
   if (cmd === "verify") {
