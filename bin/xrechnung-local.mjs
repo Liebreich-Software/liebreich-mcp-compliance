@@ -6,6 +6,7 @@
 
 import fs from "node:fs";
 import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
 
 export const XRECHNUNG_3_0_SPEC_ID = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
 export const ALLOWED_TYPE_CODES = new Set(["326", "380", "381", "384", "389", "875", "876", "877"]);
@@ -901,6 +902,14 @@ Flags:
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+let isDirect = false;
+if (process.argv[1]) {
+  try {
+    isDirect = fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    isDirect = false;
+  }
+}
+if (isDirect) {
   process.exit(runLocalValidatorCli());
 }
