@@ -1,15 +1,27 @@
+# Upgraded Smithery configuration for Liebreich EU Compliance MCP
+# Fixes legacy stdio-only smithery.yaml in liebreich-mcp-compliance by supporting
+# direct publisher-operated Streamable HTTP (no deprecated proxy dependency).
 startCommand:
-  type: stdio
+  type: "http"
+  url: "https://liebreichsoftware.com/api/v1/mcp"
   configSchema:
-    type: object
+    type: "object"
+    required: []
     properties:
       liebreichApiKey:
-        type: string
-        title: Optional Liebreich Pro API Key (lb_live_...)
-        description: Optional Bearer key from €19 Prepaid Wallet (500 Pro calls) or €49/mo API Pro. Leave blank for free 8 req/min demo tier.
-  commandFunction: |-
-    (config) => ({
-      command: "node",
-      args: ["bin/liebreich.mjs", "mcp"],
-      env: config.liebreichApiKey ? { LIEBREICH_API_KEY: config.liebreichApiKey } : {}
-    })
+        type: "string"
+        title: "Optional Liebreich Pro/Enterprise API Key (lb_live_...)"
+        description: >-
+          Optional Bearer key for paid quota: Free tier includes 25 billable calls/day.
+          Upgrades: €19 prepaid (500 calls, agent-credits-19), €29/mo Pro (5,000 calls, staged),
+          €49/mo API Pro (live), or €199/mo Enterprise (100,000 calls, staged).
+          Final prices per § 19 UStG (no VAT charged).
+          Checkout: https://liebreichsoftware.com/pricing/
+  exampleConfig:
+    liebreichApiKey: ""
+  headers:
+    Authorization: "Bearer ${liebreichApiKey}"
+# Legacy stdio fallback (npm package: liebreich-mcp-compliance)
+fallbackStdio:
+  command: "npx"
+  args: ["-y", "liebreich-mcp-compliance", "mcp"]
