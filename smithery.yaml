@@ -11,15 +11,17 @@ startCommand:
         type: "string"
         title: "Optional Liebreich Paid API Key (lb_live_...)"
         description: >-
-          Leave blank for the zero-signup Free Tier (25 billable calls/day, 8 req/min burst;
-          discovery and checkout tools always free). Live paid plans (final prices per § 19 UStG,
-          no VAT charged): agent-credits-19 (EUR 19 one-time / 500 calls, 120 req/min),
-          api-pro-49 (EUR 49/mo / 25,000 calls, 120 req/min), agency-299 (EUR 299/mo / 250,000 calls,
-          300 req/min). Upgrade: https://liebreichsoftware.com/pricing/
+          Leave blank for the zero-signup Free Tier (25 billable calls/UTC day; discovery and
+          checkout tools always free). Live paid plans (final prices per § 19 UStG, no VAT charged;
+          instant <30s key delivery + KoSIT ZUGFeRD 2.3 e-invoice): agent-credits-19 (EUR 19 one-time
+          / 500 calls, 120 req/min), api-pro-49 (EUR 49/mo or EUR 470.40/yr Save 20% / 25,000 calls,
+          120 req/min), agency-299 (EUR 299/mo or EUR 2,870.40/yr Save 20% / 250,000 calls, 300 req/min),
+          agency-erechnung-299 (EUR 299/mo / 2,500 KoSIT checks), partner-erechnung-799 (EUR 799/mo /
+          15,000 KoSIT checks). Upgrade: https://liebreichsoftware.com/pricing/?plan=api-pro-49&billing_interval=year#instant-checkout
   exampleConfig: {}
   headers:
     X-API-Key: "${liebreichApiKey}"
-# Turnkey stdio bridges (npx live today; uvx via mcp-proxy today or liebreich>=1.4.0 native bridge)
+# Turnkey stdio bridges (npx live today; uvx via liebreich>=1.3.0)
 fallbackStdio:
   command: "npx"
   args: ["-y", "liebreich-mcp-compliance", "mcp"]
