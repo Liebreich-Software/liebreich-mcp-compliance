@@ -3,7 +3,7 @@
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
 [![CI](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml/badge.svg)](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml)
-[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.6.2-16a34a?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=liebreich)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.6.1-16a34a?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=liebreich)
 [![npm](https://img.shields.io/npm/v/liebreich-mcp-compliance?style=flat-square&color=cb3837)](https://www.npmjs.com/package/liebreich-mcp-compliance)
 [![PyPI](https://img.shields.io/pypi/v/liebreich?style=flat-square&color=3776AB)](https://pypi.org/project/liebreich/)
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
@@ -15,7 +15,7 @@
 
 Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, **Ed25519 proof verifier**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
 
-Deterministic public-source B2B enrichment & EU compliance with **15 primary-source tools** (including `audit_cra_enisa_readiness` for EU CRA Art. 14 / ENISA EUVD + CISA KEV + EPSS and `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **46 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time · Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG. = 2,000 Pro calls, never expires)**.
+Deterministic public-source B2B enrichment & EU compliance with **15 primary-source tools** (including `audit_cra_enisa_readiness` for EU CRA Art. 14 / ENISA EUVD + CISA KEV + EPSS and `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **243 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time · Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG. = 2,000 Pro calls, never expires)**.
 
 ---
 
@@ -32,7 +32,7 @@ Pre-check German B2B & B2G e-invoices **100% locally offline** (<100ms, 0 bytes 
 npx -y liebreich-mcp-compliance xrechnung-local ./invoice.xml
 npx -y liebreich-mcp-compliance xrechnung-local ./zugferd-invoice.pdf --json
 
-# Python (uvx zero install — PyPI liebreich 1.3.0, 0 mandatory deps)
+# Python (uvx zero install — PyPI liebreich 1.3.2, 0 mandatory deps)
 uvx liebreich xrechnung ./invoice.xml
 
 # Homebrew (macOS / Linux)
@@ -44,6 +44,7 @@ Catches `XML-XXE-GUARD`, `BR-DE-15` / Leitweg-ID Mod-97, `BR-DE-1`, `BR-DE-2`, `
 - **Free Zero-Storage KoSIT v1.6.3 Browser Auto-Fix (German Server-RAM · up to 6 MB ZUGFeRD PDF / 2 MB XML · `0` disk storage · `26` canonical EN 16931 Auto-Fix rules) + KoSIT Report (`19 €` final, § 19 UStG):** [liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/](https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/)
 - **`19 €` Einzelfehler-Diagnose ohne Rechnungs-Upload** *(Endpreis gemäß § 19 UStG, keine USt.-Ausweisung — submit only the error code/snippet, `0` invoice upload)*: [liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#diagnose-ohne-rechnung](https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#diagnose-ohne-rechnung)
 - **Air-Gapped Self-Host Docker Kit (`€490/yr` Single · `€1,490/yr` Agency, Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.):** [Liebreich-Software/liebreich-selfhost-kit](https://github.com/Liebreich-Software/liebreich-selfhost-kit) (KoSIT v1.6.3 + Shopify ScriptTag Rescue, `internal: true`, RAM-only).
+- **Empirical KoSIT v1.6.3 Benchmark Study (DE):** [Validator-Benchmark `XPTY0004` & Blindspots](https://liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/) (**7/7** repeated EN 16931 singleton nodes trigger Saxon `XPTY0004` while KoSIT `varl/1` emits `valid="true"` with `0` Schematron messages; `validator#214` / `#148`)
 - **`390 €` 48h-Fixpaket** *(bis zu 5 anonymisierte Musterdateien, CI-Check, 30 Tage Regression-Check, Stripe oder B2B-Rechnung · Endpreis gemäß § 19 UStG)*: [DE 48h-Fixpaket](https://liebreichsoftware.com/de/e-rechnung-48h-fix/) · [EN Overview](https://liebreichsoftware.com/en/germany-einvoicing-2027-xrechnung-fix/) · [Error-Fix Guides](https://liebreichsoftware.com/tools/de/xrechnung-fehler/) · [GitHub Action (`v1.2.6`)](https://github.com/Liebreich-Software/xrechnung-en16931-action) · [25er-Batch Auto-Repair (`19 €` / `49 €/Mo` Kanzlei Flat)](https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#batch25-root)
 
 
@@ -77,7 +78,7 @@ claude mcp add --transport http liebreich https://liebreichsoftware.com/mcp
   }
 }
 ```
-Or via Python (`PyPI liebreich 1.3.0`, zero mandatory deps) or Homebrew:
+Or via Python (`PyPI liebreich 1.3.2`, zero mandatory deps) or Homebrew:
 ```bash
 uvx liebreich mcp                                            # Python stdio MCP bridge
 brew install liebreich-software/tap/liebreich-mcp-compliance # macOS / Linux CLI & bridge
@@ -115,7 +116,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 ---
 
-## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.2` · `PyPI @1.3.1` · `Official MCP Registry @1.6.2`)
+## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.2` · `PyPI @1.3.2` · `Official MCP Registry @1.6.1`)
 
 | # | Tool Name | What It Does |
 |---|---|---|
@@ -132,7 +133,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 | 11 | **`start_agent_checkout`** | **Headless Agent Commerce (Step 1/2):** Create a 1-tap Stripe approval link (€19 = 2,000 Pro calls, zero subscription) + cryptographic `claim_token`. |
 | 12 | **`claim_agent_purchase`** | **Headless Agent Commerce (Step 2/2):** Exchange paid `session_id` + `claim_token` for your live `lb_live_...` API key directly in memory (accepted via `X-API-Key`, `X-Liebreich-Api-Key`, or `Authorization: Bearer`). |
 | 13 | **`get_agent_upgrade_checkout`** | **Autonomous Upgrade Handshake:** Create an instant Stripe Checkout URL + `claim_token` for `agent-credits-19` (€19 = 2,000 calls), `api-pro-49` (€49/mo), `radar-pro-39` (€39/mo), or `agency-299` (€299/mo) — all final prices (§ 19 UStG). |
-| 14 | **`explain_en16931_rule`** | **Deterministic EN 16931 / XRechnung 3.0.2 Rule Explainer:** Look up any of **26 canonical Auto-Fix rules** (`BR-DE-*`, `BR-CO-*`, `BR-AE-08`, `BR-E-10`, `PEPPOL-EN16931-R008/R010`) with UBL 2.1 + CII before/after XML snippets and direct links to our **23 German error-fix guides** (read-only, zero storage). |
+| 14 | **`explain_en16931_rule`** | **Deterministic EN 16931 / XRechnung 3.0.2 Rule Explainer:** Look up any of **26 canonical Auto-Fix rules** (`BR-DE-*`, `BR-CO-*`, `BR-AE-08`, `BR-E-10`, `PEPPOL-EN16931-R008/R010`) with UBL 2.1 + CII before/after XML snippets and direct links to our **243 German error-fix guides** (read-only, zero storage). |
 | 15 | **`audit_cra_enisa_readiness`** | **EU CRA Art. 14 / ENISA EUVD Readiness Check:** Cross-check public CVE IDs (`<= 250`) and zero-egress hygiene booleans against ENISA EUVD, CISA KEV & FIRST EPSS (`< 32 KiB` body limit, optional anonymized `repoHash`/`X-Liebreich-Repo-Hash`, Ed25519 signed, honest `enisaSrpSubmissionApiAvailable: false` — ENISA SRP requires manual EU Login + MFA). |
 
 ### Instant `LIEBREICH_API_KEY` Quickstart (`120 req/min`, Unmasked Fixes)
@@ -152,7 +153,7 @@ npx -y liebreich-mcp-compliance erechnung-check ./invoice.xml
 | Tier | Rate Limit | Contacts, Roles & HTML Fixes | Final Price (Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.) |
 |---|---:|---|---|
 | **Free Public Tier** (Zero signup) | `8 req/min` | Full scores + first 2 fixes + preview contacts/roles | **€0** |
-| **Prepaid Agent & Dev Wallet** (`agent-credits-19`) | **`120 req/min`** | **Full unmasked contacts, roles & HTML fixes** · `500` Pro calls (`€0.038/call`) · **never expires** | **€19 one-time** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=agent-credits-19)) |
+| **Prepaid Agent & Dev Wallet** (`agent-credits-19`) | **`120 req/min`** | **Full unmasked contacts, roles & HTML fixes** · `2,000` Pro calls (`€0.0095/call`) · **never expires** | **€19 one-time** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=agent-credits-19)) |
 | **Unlimited Monthly API Pro** (`api-pro-49`) | **`120 req/min`** | **Full unmasked contacts, roles & HTML fixes** · unlimited monthly calls | **€49 / month** ([1-Click Buy](https://liebreichsoftware.com/pricing/?plan=api-pro-49)) |
 
 Machine-readable discovery manifests:
