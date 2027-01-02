@@ -641,3 +641,131 @@ test("Directory metadata (server.json, glama.json, smithery.yaml) and turnkey co
     JSON.parse(raw);
   }
 });
+
+test("stdio MCP bridge turns HTTP 402 tools/call into MCP-visible checkout result, strips placeholder API keys, and tracks Mcp-Session-Id", async () => {
+  const seenHeaders = [];
+  const seenAccept = [];
+  const seenSessionIds = [];
+  await withMockServer(async (req, res) => {
+    const body = await readRequestBody(req);
+    const rpc = JSON.parse(body);
+    seenHeaders.push({ auth: req.headers["authorization"] || null, xApiKey: req.headers["x-api-key"] || null });
+    seenAccept.push(req.headers["accept"] || "");
+    seenSessionIds.push(req.headers["mcp-session-id"] || null);
+
+    if (rpc.method === "initialize") {
+      res.writeHead(200, {
+        "content-type": "application/json",
+        "mcp-session-id": "sess-402-test-99",
+        "connection": "close",
+      });
+      res.end(JSON.stringify({
+        jsonrpc: "2.0",
+        id: rpc.id,
+        result: { protocolVersion: "2025-03-26", serverInfo: { name: "mock-mcp", version: "1.0.0" } },
+      }));
+      return;
+    }
+
+    res.writeHead(402, {
+      "content-type": "application/json",
+      "x-liebreich-upgrade-url": "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=mcp402#instant-checkout",
+      "x-liebreich-annual-upgrade-url": "https://liebreichsoftware.com/pricing/?plan=api-pro-49&billing_interval=year&src=mcp402#instant-checkout",
+      "connection": "close",
+    });
+    res.end(JSON.stringify({
+      jsonrpc: "2.0",
+      id: rpc.id,
+      error: {
+        code: -32002,
+        message: "Daily free tier quota (25 tool calls/day) exhausted. Instant key in <30s with ZUGFeRD B2B invoice.",
+        data: {
+          httpStatus: 402,
+          code: "free_quota_exceeded",
+          stripeCheckout: {
+            checkoutLinks: {
+              "agent-credits-19": "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=mcp402#instant-checkout",
+              "api-pro-49": "https://liebreichsoftware.com/pricing/?plan=api-pro-49&src=mcp402#instant-checkout",
+            },
+            annualCheckoutLinks: {
+              "api-pro-49": "https://liebreichsoftware.com/pricing/?plan=api-pro-49&billing_interval=year&src=mcp402#instant-checkout",
+            },
+            deliverySla: "Automated API key delivery in <30s after Stripe payment (zero human approval) + KoSIT-validated ZUGFeRD 2.3 B2B invoice.",
+          },
+        },
+      },
+    }));
+  }, async (baseUrl) => {
+    const input =
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }) +
+      "\n" +
+      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "audit_domain_security", arguments: { domain: "example.com" } } }) +
+      "\n";
+
+    const res = await runCli(["mcp"], {
+      input,
+      env: {
+        ...process.env,
+        LIEBREICH_BASE_URL: baseUrl,
+        LIEBREICH_API_KEY: "${env:LIEBREICH_API_KEY}",
+      },
+    });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(seenHeaders[0].auth, null);
+    assert.equal(seenHeaders[0].xApiKey, null);
+    assert.match(seenAccept[0], /text\/event-stream/);
+    assert.equal(seenSessionIds[1], "sess-402-test-99");
+
+    const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(lines.length, 2);
+    const r402 = lines[1];
+    assert.equal(r402.id, 2);
+    assert.ok(r402.result, `Expected MCP-visible result on tools/call 402, got: ${JSON.stringify(r402)}`);
+    assert.equal(r402.result.isError, true);
+    const txt = r402.result.content.map((c) => c.text).join("\n");
+    assert.match(txt, /https:\/\/liebreichsoftware\.com\/pricing\/\?plan=agent-credits-19&src=mcp402#instant-checkout/);
+    assert.match(txt, /billing_interval=year/);
+    assert.match(txt, /get_agent_upgrade_checkout/);
+    assert.match(txt, /<30s/);
+    assert.match(txt, /ZUGFeRD/);
+    assert.match(res.stderr, /#instant-checkout/);
+    assert.match(res.stderr, /billing_interval=year/);
+  });
+});
+
+test("CLI HTTP 402 hint surfaces direct #instant-checkout, Annual Save-20% URL, <30s key SLA, and ZUGFeRD invoice", async () => {
+  await withMockServer(async (_req, res) => {
+    res.writeHead(402, {
+      "content-type": "application/json",
+      "x-liebreich-upgrade-url": "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=mcp402#instant-checkout",
+      "x-liebreich-annual-upgrade-url": "https://liebreichsoftware.com/pricing/?plan=api-pro-49&billing_interval=year&src=mcp402#instant-checkout",
+      "connection": "close",
+    });
+    res.end(JSON.stringify({
+      error: {
+        code: -32002,
+        message: "Daily quota exhausted.",
+        data: {
+          stripeCheckout: {
+            checkoutLinks: {
+              "agent-credits-19": "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=mcp402#instant-checkout",
+            },
+            annualCheckoutLinks: {
+              "api-pro-49": "https://liebreichsoftware.com/pricing/?plan=api-pro-49&billing_interval=year&src=mcp402#instant-checkout",
+            },
+          },
+        },
+      },
+    }));
+  }, async (baseUrl) => {
+    const r = await runCli(["domain", "example.com"], {
+      env: { ...process.env, LIEBREICH_BASE_URL: baseUrl, LIEBREICH_API_KEY: "<YOUR_API_KEY>" },
+    });
+    assert.equal(r.status, 3);
+    assert.match(r.stderr, /plan=agent-credits-19&src=mcp402#instant-checkout/);
+    assert.match(r.stderr, /billing_interval=year/);
+    assert.match(r.stderr, /<30s/);
+    assert.match(r.stderr, /ZUGFeRD/);
+    assert.doesNotMatch(r.stderr, /lb_live_\.\.\./);
+  });
+});

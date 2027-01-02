@@ -1,6 +1,6 @@
 {
   "name": "liebreich-mcp-compliance",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "mcpName": "com.liebreichsoftware/compliance",
   "description": "Zero-dependency CLI, Ed25519 attestation verifier & stdio MCP bridge for Liebreich Software's 15 deterministic B2B enrichment & EU compliance engines (Clearbit/Apollo alternative, EU CRA Art. 14 / ENISA EUVD, GDPR, WCAG/EAA, XRechnung/ZUGFeRD 01.01.2027, NIS2/DORA, VIES/LEI, CVE).",
   "type": "module",

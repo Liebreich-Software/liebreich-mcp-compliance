@@ -19,19 +19,30 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
-const API_KEY = (process.env.LIEBREICH_API_KEY || "").trim();
+const PLACEHOLDER_API_KEY_RE = /^(?:\$\{[^}]+\}|<[^>]+>|YOUR[_-]?API[_-]?KEY|LIEBREICH_API_KEY|REPLACE[_-]?ME|CHANGEME|TODO|NONE|NULL)$/i;
+function cleanApiKey(raw) {
+  const key = String(raw || "").trim();
+  if (!key) return "";
+  if (PLACEHOLDER_API_KEY_RE.test(key) || key.includes("${") || key.includes("YOUR_API_KEY") || key.includes("lb_live_...")) {
+    return "";
+  }
+  return key;
+}
+const API_KEY = cleanApiKey(process.env.LIEBREICH_API_KEY || "");
 const ATTESTATION_PREFIX = "liebreich-attestation-v1";
 const SIGNING_SPEC = "liebreich-attestation-v1\\n<kid>\\n<issuedAtIso>\\n<payloadSha256>";
 const DEFAULT_JWKS_URL = `${BASE_URL}/.well-known/jwks.json`;
-const UPGRADE_PRICING_URL = "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli";
+const UPGRADE_PRICING_URL = "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli#instant-checkout";
+const ANNUAL_UPGRADE_PRICING_URL = "https://liebreichsoftware.com/pricing/?plan=api-pro-49&billing_interval=year&src=cli#instant-checkout";
+const DELIVERY_SLA_HINT = "Automated API key in <30s after Stripe payment (zero human approval) + KoSIT-validated ZUGFeRD 2.3 B2B invoice";
 const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €390 48h export fix (final, § 19 UStG) + KoSIT report -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/";
 
-function buildHeaders(contentType = "application/json") {
+function buildHeaders(contentType = "application/json", accept = "application/json") {
   const headers = {
     "Content-Type": contentType,
-    "Accept": "application/json",
+    "Accept": accept,
     "User-Agent": `liebreich-cli/${VERSION} (+https://liebreichsoftware.com/agents/)`,
   };
   if (API_KEY) {
@@ -49,12 +60,27 @@ function formatRetryAfterLine(retryAfter) {
   return /^\d+$/.test(raw) ? `Retry-After: ${raw}s` : `Retry-After: ${raw}`;
 }
 
-function printQuotaUpgradeHint(status, data, retryAfter = null) {
-  if (status !== 429 && status !== 402) return;
+function resolve402UpgradeLinks(data, hdrUpgrade = null, hdrAnnual = null) {
+  const sc = data?.error?.data?.stripeCheckout || {};
   const upgradeUrl =
+    hdrUpgrade ||
+    sc.instantCheckoutUrl ||
+    sc.checkoutLinks?.["agent-credits-19"] ||
     data?._upgrade?.credits_checkout_url ||
     data?.agentUpgrade?.docsUrl ||
     UPGRADE_PRICING_URL;
+  const annualUrl =
+    hdrAnnual ||
+    sc.annualCheckoutUrl ||
+    sc.annualCheckoutLinks?.["api-pro-49"] ||
+    ANNUAL_UPGRADE_PRICING_URL;
+  const deliverySla = sc.deliverySla || DELIVERY_SLA_HINT;
+  return { upgradeUrl, annualUrl, deliverySla };
+}
+
+function printQuotaUpgradeHint(status, data, retryAfter = null, { upgradeUrl: hdrUpgrade = null, annualUpgradeUrl: hdrAnnual = null } = {}) {
+  if (status !== 429 && status !== 402) return;
+  const { upgradeUrl, annualUrl, deliverySla } = resolve402UpgradeLinks(data, hdrUpgrade, hdrAnnual);
   if (status === 429) {
     console.error(formatRetryAfterLine(retryAfter));
     console.error(
@@ -66,7 +92,9 @@ function printQuotaUpgradeHint(status, data, retryAfter = null) {
     );
   } else {
     console.error(
-      `Wallet credits exhausted (HTTP 402). Top up 500 Pro calls (€19 one-time, final price § 19 UStG, never expires):\n` +
+      `Quota / wallet credits exhausted (HTTP 402). ${deliverySla} (final price § 19 UStG):\n` +
+      `  • Instant 500 Prepaid Calls (€19 one-time, never expires): ${upgradeUrl}\n` +
+      `  • Instant API Pro Annual · Save 20% (€470.40/yr, 25,000 calls/mo): ${annualUrl}\n` +
       `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl}) to get a real approvalUrl\n` +
       `  2) After payment approval, run: liebreich claim <session_id> <claim_token> using the exact sessionId and claimToken returned by that checkout`
     );
@@ -86,6 +114,8 @@ async function postJson(path, body, { includeAuth = true, extraHeaders = {} } = 
   });
   const remaining = res.headers.get("x-liebreich-credits-remaining");
   const retryAfter = res.headers.get("retry-after");
+  const upgradeUrl = res.headers.get("x-liebreich-upgrade-url");
+  const annualUpgradeUrl = res.headers.get("x-liebreich-annual-upgrade-url");
   const text = await res.text();
   let data;
   try {
@@ -93,7 +123,7 @@ async function postJson(path, body, { includeAuth = true, extraHeaders = {} } = 
   } catch {
     data = { raw: text };
   }
-  return { ok: res.ok, status: res.status, data, remaining, retryAfter };
+  return { ok: res.ok, status: res.status, data, remaining, retryAfter, upgradeUrl, annualUpgradeUrl };
 }
 
 function canonicalizeValue(value) {
@@ -323,31 +353,105 @@ function augmentErechnungMcpResponse(requestText, responseText) {
   return JSON.stringify(response);
 }
 
+function extractSsePayloads(rawText) {
+  const payloads = [];
+  for (const line of String(rawText || "").split(/\r?\n/)) {
+    if (line.startsWith("data:")) {
+      const payload = line.slice(5).trim();
+      if (payload && payload !== "[DONE]") {
+        payloads.push(payload);
+      }
+    }
+  }
+  return payloads;
+}
+
+function formatMcp402Response(requestText, responseText, res) {
+  const reqObj = parseJsonText(requestText);
+  const respObj = parseJsonText(responseText) || {};
+  const { upgradeUrl, annualUrl, deliverySla } = resolve402UpgradeLinks(
+    respObj,
+    res.headers.get("x-liebreich-upgrade-url"),
+    res.headers.get("x-liebreich-annual-upgrade-url")
+  );
+  process.stderr.write(
+    `[liebreich-mcp] HTTP 402 Quota Exhausted — Instant key (<30s + ZUGFeRD B2B invoice): ${upgradeUrl} | Annual Save 20%: ${annualUrl}\n`
+  );
+
+  if (reqObj?.method === "tools/call" && reqObj?.id !== undefined && reqObj?.id !== null) {
+    const serverMsg = respObj?.error?.message || "Free daily MCP quota exhausted (HTTP 402).";
+    const guidance = [
+      `HTTP 402 Payment Required: ${serverMsg}`,
+      "",
+      "Instant Upgrade (<30s automated API key, zero human approval, KoSIT-validated ZUGFeRD 2.3 B2B invoice, final price § 19 UStG):",
+      `  1) 500 Prepaid Calls (€19 one-time, never expires): ${upgradeUrl}`,
+      `  2) API Pro Annual · Save 20% (€470.40/yr, 25,000 calls/mo): ${annualUrl}`,
+      "  3) Autonomous Agent (FREE at quota=0): call MCP tool `get_agent_upgrade_checkout` with `plan: \"agent-credits-19\"` -> approve Stripe URL -> call `claim_agent_purchase`.",
+    ].join("\n");
+    return JSON.stringify({
+      jsonrpc: "2.0",
+      id: reqObj.id,
+      result: {
+        isError: true,
+        content: [{ type: "text", text: guidance }],
+        _meta: {
+          httpStatus: 402,
+          upgradeUrl,
+          annualUpgradeUrl: annualUrl,
+          freeCheckoutTool: "get_agent_upgrade_checkout",
+          deliverySla,
+        },
+      },
+    });
+  }
+  return responseText;
+}
+
 async function runStdioMcpBridge() {
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  let sessionId = null;
+  let protocolVersion = null;
   for await (const line of rl) {
     const trimmed = line.trim();
     if (!trimmed) continue;
+    const reqObj = parseJsonText(trimmed);
+    if (reqObj?.method === "initialize" && typeof reqObj?.params?.protocolVersion === "string") {
+      protocolVersion = reqObj.params.protocolVersion;
+    }
     try {
+      const headers = buildHeaders("application/json", "application/json, text/event-stream");
+      if (sessionId) {
+        headers["Mcp-Session-Id"] = sessionId;
+      }
+      if (protocolVersion) {
+        headers["MCP-Protocol-Version"] = protocolVersion;
+      }
       const res = await fetch(`${BASE_URL}/mcp`, {
         method: "POST",
-        headers: buildHeaders("application/json"),
+        headers,
         body: trimmed,
       });
+      const respSessionId = res.headers.get("mcp-session-id");
+      if (respSessionId) {
+        sessionId = respSessionId;
+      }
       if (res.status === 202 || res.status === 204) {
         continue;
       }
-      const out = (await res.text()).trim();
-      if (out) {
-        process.stdout.write(augmentErechnungMcpResponse(trimmed, out) + "\n");
+      const rawOut = (await res.text()).trim();
+      if (!rawOut) continue;
+
+      const contentType = String(res.headers.get("content-type") || "").toLowerCase();
+      const chunks = contentType.includes("text/event-stream") ? extractSsePayloads(rawOut) : [rawOut];
+      for (const chunk of chunks) {
+        if (res.status === 402) {
+          process.stdout.write(formatMcp402Response(trimmed, chunk, res) + "\n");
+        } else {
+          process.stdout.write(augmentErechnungMcpResponse(trimmed, chunk) + "\n");
+        }
       }
     } catch (err) {
-      let id = null;
-      try {
-        id = JSON.parse(trimmed)?.id ?? null;
-      } catch {
-        id = null;
-      }
+      const id = reqObj?.id ?? null;
       if (id !== null) {
         process.stdout.write(
           JSON.stringify({
@@ -579,12 +683,13 @@ async function main() {
     const extraHeaders = repoHash ? { "X-Liebreich-Repo-Hash": repoHash } : {};
     const r = await postJson("/api/v1/cra-enisa-check", payload, { extraHeaders });
     if (!r.ok) {
+      const hintOpts = { upgradeUrl: r.upgradeUrl, annualUpgradeUrl: r.annualUpgradeUrl };
       if (r.status === 429) {
-        printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+        printQuotaUpgradeHint(r.status, r.data, r.retryAfter, hintOpts);
         console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
       } else {
         console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
-        printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+        printQuotaUpgradeHint(r.status, r.data, r.retryAfter, hintOpts);
       }
       process.exit(r.status === 402 ? 3 : 1);
     }
@@ -691,12 +796,16 @@ async function main() {
     const data = await res.json();
     if (!res.ok) {
       const retryAfter = res.headers.get("retry-after");
+      const hintOpts = {
+        upgradeUrl: res.headers.get("x-liebreich-upgrade-url"),
+        annualUpgradeUrl: res.headers.get("x-liebreich-annual-upgrade-url"),
+      };
       if (res.status === 429) {
-        printQuotaUpgradeHint(res.status, data, retryAfter);
+        printQuotaUpgradeHint(res.status, data, retryAfter, hintOpts);
         console.error(`Error HTTP ${res.status}:`, JSON.stringify(data, null, 2));
       } else {
         console.error(`Error HTTP ${res.status}:`, JSON.stringify(data, null, 2));
-        printQuotaUpgradeHint(res.status, data, retryAfter);
+        printQuotaUpgradeHint(res.status, data, retryAfter, hintOpts);
       }
       process.exit(res.status === 402 ? 3 : 1);
     }
