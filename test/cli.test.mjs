@@ -601,3 +601,43 @@ test("Cheater-RED: exact 1-cent BR-CO-10, BR-S-08 (BG-20/BG-21), BR-CO-17/BR-S-0
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("Directory metadata (server.json, glama.json, smithery.yaml) and turnkey configs are valid and drift-free", () => {
+  const repoRoot = path.resolve(__dirname, "..");
+
+  // 1. Official MCP Registry server.json constraints (2025-12-11 schema)
+  const serverJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "server.json"), "utf8"));
+  assert.equal(serverJson.name, "com.liebreichsoftware/compliance");
+  assert.ok(serverJson.description.length > 0 && serverJson.description.length <= 100, `server.json description exceeds 100 chars: ${serverJson.description.length}`);
+  assert.equal(serverJson.packages[0].runtimeHint, "npx");
+  assert.ok(serverJson.packages[0].packageArguments.some((a) => a.type === "positional" && a.value === "mcp"));
+  assert.equal(serverJson.remotes[0].type, "streamable-http");
+  assert.equal(serverJson.remotes[0].url, "https://liebreichsoftware.com/api/v1/mcp");
+
+  // 2. Glama schema constraints
+  const glamaJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "glama.json"), "utf8"));
+  assert.ok(Array.isArray(glamaJson.maintainers) && glamaJson.maintainers.length >= 1);
+
+  // 3. Smithery YAML has live SKUs only (no phantom staged EUR 29/199 SKUs)
+  const smitheryRaw = fs.readFileSync(path.join(repoRoot, "smithery.yaml"), "utf8");
+  assert.match(smitheryRaw, /agent-credits-19/);
+  assert.match(smitheryRaw, /api-pro-49/);
+  assert.match(smitheryRaw, /agency-299/);
+  for (const bad of ["€29/mo", "€199/mo", "5,000 calls, staged", "100,000 calls, staged"]) {
+    assert.ok(!smitheryRaw.includes(bad), `smithery.yaml contains stale phantom SKU text: ${bad}`);
+  }
+
+  // 4. All configs/*.json parse cleanly and contain zero Apify proxy remnants
+  const configsDir = path.join(repoRoot, "configs");
+  const jsonConfigs = fs.readdirSync(configsDir).filter((f) => f.endsWith(".json"));
+  assert.ok(jsonConfigs.includes("claude-desktop-mcp.json"));
+  assert.ok(jsonConfigs.includes("cursor.mcp.json"));
+  assert.ok(jsonConfigs.includes("windsurf.mcp_config.json"));
+  assert.ok(jsonConfigs.includes("n8n.mcp-client-workflow.json"));
+  assert.ok(jsonConfigs.includes("openai-responses-api.json"));
+  for (const fname of jsonConfigs) {
+    const raw = fs.readFileSync(path.join(configsDir, fname), "utf8");
+    assert.ok(!raw.includes("mcp.apify.com") && !raw.includes("YOUR_APIFY_TOKEN"), `${fname} still references Apify`);
+    JSON.parse(raw);
+  }
+});

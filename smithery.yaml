@@ -1,6 +1,5 @@
-# Upgraded Smithery configuration for Liebreich EU Compliance MCP
-# Fixes legacy stdio-only smithery.yaml in liebreich-mcp-compliance by supporting
-# direct publisher-operated Streamable HTTP (no deprecated proxy dependency).
+# Verified Smithery configuration for Liebreich EU Compliance MCP
+# Direct publisher-operated Streamable HTTP (no Apify proxy, no phantom staged SKUs).
 startCommand:
   type: "http"
   url: "https://liebreichsoftware.com/api/v1/mcp"
@@ -10,18 +9,17 @@ startCommand:
     properties:
       liebreichApiKey:
         type: "string"
-        title: "Optional Liebreich Pro/Enterprise API Key (lb_live_...)"
+        title: "Optional Liebreich Paid API Key (lb_live_...)"
         description: >-
-          Optional Bearer key for paid quota: Free tier includes 25 billable calls/day.
-          Upgrades: €19 prepaid (500 calls, agent-credits-19), €29/mo Pro (5,000 calls, staged),
-          €49/mo API Pro (live), or €199/mo Enterprise (100,000 calls, staged).
-          Final prices per § 19 UStG (no VAT charged).
-          Checkout: https://liebreichsoftware.com/pricing/
-  exampleConfig:
-    liebreichApiKey: ""
+          Leave blank for the zero-signup Free Tier (25 billable calls/day, 8 req/min burst;
+          discovery and checkout tools always free). Live paid plans (final prices per § 19 UStG,
+          no VAT charged): agent-credits-19 (EUR 19 one-time / 500 calls, 120 req/min),
+          api-pro-49 (EUR 49/mo / 25,000 calls, 120 req/min), agency-299 (EUR 299/mo / 250,000 calls,
+          300 req/min). Upgrade: https://liebreichsoftware.com/pricing/
+  exampleConfig: {}
   headers:
-    Authorization: "Bearer ${liebreichApiKey}"
-# Legacy stdio fallback (npm package: liebreich-mcp-compliance)
+    X-API-Key: "${liebreichApiKey}"
+# Turnkey stdio bridges (npx live today; uvx via mcp-proxy today or liebreich>=1.4.0 native bridge)
 fallbackStdio:
   command: "npx"
   args: ["-y", "liebreich-mcp-compliance", "mcp"]

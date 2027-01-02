@@ -1,8 +1,6 @@
 {
   "$schema": "https://glama.ai/mcp/schemas/server.json",
-  "maintainers": ["Liebreich-dev"],
-  "name": "Liebreich Global B2B Enrichment & EU Compliance MCP",
-  "endpoint": "https://liebreichsoftware.com/api/v1/mcp",
-  "transport": "streamable-http",
-  "authentication": "optional-bearer"
+  "maintainers": [
+    "Liebreich-dev"
+  ]
 }

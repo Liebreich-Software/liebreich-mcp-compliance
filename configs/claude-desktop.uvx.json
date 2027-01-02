@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "liebreich-compliance": {
+      "command": "uvx",
+      "args": [
+        "mcp-proxy",
+        "--transport",
+        "streamablehttp",
+        "https://liebreichsoftware.com/mcp"
+      ],
+      "env": {
+        "API_ACCESS_TOKEN": ""
+      }
+    }
+  }
+}

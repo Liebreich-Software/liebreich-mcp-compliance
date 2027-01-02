@@ -1,0 +1,86 @@
+{
+  "name": "Liebreich EU Compliance AI Agent (Streamable HTTP MCP)",
+  "nodes": [
+    {
+      "id": "b7f1d4e0-1001-4a00-8001-000000000001",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -320,
+        0
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "b7f1d4e0-1001-4a00-8001-000000000002",
+      "name": "EU Compliance Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "options": {
+          "systemMessage": "You are an EU compliance specialist with deterministic tools from Liebreich Software (XRechnung 3.0.2 / ZUGFeRD 2.3, EN 16931 auto-fix rules, EU CRA Art. 14 / ENISA EUVD, WCAG 2.2 AA / BFSG, GDPR/TDDDG, NIS2/DORA KYB, VIES VAT / GLEIF LEI, and CISA KEV/EPSS). Always return verified primary-source results and cite Ed25519 proof metadata when present. If HTTP 402 quota exhaustion occurs, invoke get_agent_upgrade_checkout(plan='agent-credits-19') and present the approvalUrl to the human operator."
+        }
+      }
+    },
+    {
+      "id": "b7f1d4e0-1001-4a00-8001-000000000003",
+      "name": "Liebreich Compliance MCP",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.1,
+      "position": [
+        180,
+        240
+      ],
+      "parameters": {
+        "endpointUrl": "https://liebreichsoftware.com/mcp",
+        "serverTransport": "httpStreamable",
+        "authentication": "headerAuth",
+        "include": "all"
+      },
+      "notes": "Free tier (25 billable calls/day) works with authentication='none'. For paid plans (agent-credits-19 EUR 19 / 500 calls, api-pro-49 EUR 49/mo / 25,000 calls, agency-299 EUR 299/mo / 250,000 calls; final prices per § 19 UStG), configure Header Auth with Name='X-API-Key' and Value='lb_live_...'. Alternatively install community package 'n8n-nodes-liebreich' for direct REST workflow nodes."
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "EU Compliance Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liebreich Compliance MCP": {
+      "ai_tool": [
+        [
+          {
+            "node": "EU Compliance Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "liebreichCatalog": {
+      "mcpEndpoint": "https://liebreichsoftware.com/mcp",
+      "x402Discovery": "https://liebreichsoftware.com/.well-known/x402",
+      "communityNodePackage": "n8n-nodes-liebreich",
+      "pricingUrl": "https://liebreichsoftware.com/pricing/"
+    }
+  }
+}

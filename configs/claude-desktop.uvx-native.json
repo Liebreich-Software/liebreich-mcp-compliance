@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "liebreich-compliance": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "liebreich>=1.4.0",
+        "liebreich",
+        "mcp"
+      ],
+      "env": {
+        "LIEBREICH_API_KEY": ""
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "model": "gpt-4.1",
+  "input": "Explain EN 16931 rule BR-S-08 and check NIS2 supplier compliance for example.com.",
+  "tools": [
+    {
+      "type": "mcp",
+      "server_label": "liebreich_eu_compliance",
+      "server_description": "15 deterministic primary-source EU compliance & B2B enrichment tools (XRechnung 3.0.2, ZUGFeRD 2.3, EU CRA Art. 14 / ENISA EUVD, WCAG 2.2 / BFSG, GDPR, NIS2/DORA, VIES/LEI, CISA KEV/EPSS) with Ed25519 attestations. Omit headers for 25 free calls/day; attach X-API-Key for paid tiers.",
+      "server_url": "https://liebreichsoftware.com/mcp",
+      "allowed_tools": [
+        "validate_erechnung_xml",
+        "explain_en16931_rule",
+        "audit_cra_enisa_readiness",
+        "audit_nis2_supplier",
+        "audit_bfsg_accessibility",
+        "audit_gdpr_dsgvo_trackers",
+        "audit_domain_security",
+        "extract_dach_impressum",
+        "verify_eu_vat_lei",
+        "triage_cve_kev_epss",
+        "enrich_b2b_company",
+        "get_instant_compliance_checkout",
+        "get_agent_upgrade_checkout",
+        "start_agent_checkout",
+        "claim_agent_purchase"
+      ],
+      "require_approval": {
+        "never": {
+          "tool_names": [
+            "validate_erechnung_xml",
+            "explain_en16931_rule",
+            "audit_cra_enisa_readiness",
+            "audit_nis2_supplier",
+            "audit_bfsg_accessibility",
+            "audit_gdpr_dsgvo_trackers",
+            "audit_domain_security",
+            "extract_dach_impressum",
+            "verify_eu_vat_lei",
+            "triage_cve_kev_epss",
+            "enrich_b2b_company",
+            "get_instant_compliance_checkout"
+          ]
+        },
+        "always": {
+          "tool_names": [
+            "get_agent_upgrade_checkout",
+            "start_agent_checkout",
+            "claim_agent_purchase"
+          ]
+        }
+      }
+    }
+  ]
+}
