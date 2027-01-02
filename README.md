@@ -3,7 +3,7 @@
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
 [![CI](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml/badge.svg)](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml)
-[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.6.1-16a34a?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=liebreich)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.6.2-16a34a?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=liebreich)
 [![npm](https://img.shields.io/npm/v/liebreich-mcp-compliance?style=flat-square&color=cb3837)](https://www.npmjs.com/package/liebreich-mcp-compliance)
 [![PyPI](https://img.shields.io/pypi/v/liebreich?style=flat-square&color=3776AB)](https://pypi.org/project/liebreich/)
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
@@ -116,7 +116,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 ---
 
-## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.2` · `PyPI @1.3.2` · `Official MCP Registry @1.6.1`)
+## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.2` · `PyPI @1.3.2` · `Official MCP Registry @1.6.2`)
 
 | # | Tool Name | What It Does |
 |---|---|---|
