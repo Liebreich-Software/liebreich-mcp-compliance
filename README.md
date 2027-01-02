@@ -2,8 +2,10 @@
 
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
-[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.6.0-16a34a?style=flat-square)](https://liebreichsoftware.com/agents/)
+[![CI](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml/badge.svg)](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.5.0-16a34a?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=liebreich)
 [![npm](https://img.shields.io/npm/v/liebreich-mcp-compliance?style=flat-square&color=cb3837)](https://www.npmjs.com/package/liebreich-mcp-compliance)
+[![PyPI](https://img.shields.io/pypi/v/liebreich?style=flat-square&color=3776AB)](https://pypi.org/project/liebreich/)
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
 [![mcptry](https://mcptry.com/badge/com.liebreichsoftware/compliance)](https://mcptry.com/servers/com.liebreichsoftware/compliance)
 [![Glama MCP Server](https://glama.ai/mcp/servers/Liebreich-Software/liebreich-mcp-compliance/badge)](https://glama.ai/mcp/servers/Liebreich-Software/liebreich-mcp-compliance)
@@ -17,13 +19,24 @@ Deterministic public-source B2B enrichment & EU compliance with **15 primary-sou
 
 ---
 
+> **Enterprise Procurement & Security Review:** [1-Page Zero-Egress Security, GDPR AVV & Offline-Verification Dossier (PDF, 97 KB)](https://liebreichsoftware.com/assets/docs/liebreich-zero-egress-security-avv-2027.pdf) · [Watch 15s Live KoSIT Walkthrough (MP4, 228 KB)](https://liebreichsoftware.com/assets/demos/demo_01_xrechnung_kosit_pdf.mp4) · [Live Agent Hub](https://liebreichsoftware.com/agents/)
+
+![XRechnung & ZUGFeRD 15s Live KoSIT Validator Walkthrough](https://liebreichsoftware.com/assets/demos/demo_01_xrechnung_kosit_pdf.webp)
+
 ## Zero-Egress Local XRechnung 3.0.2 / ZUGFeRD 2.3 Pre-Check CLI (`01.01.2027` Mandate)
 
 Pre-check German B2B & B2G e-invoices **100% locally offline** (<100ms, 0 bytes uploaded, GDPR/GoBD-safe — deterministic local pre-check; full Open-Source KoSIT v1.6.3 validation runs on our German RAM-only server with 0 disk storage):
 
 ```bash
+# Node.js (zero install, 0 npm dependencies)
 npx -y liebreich-mcp-compliance xrechnung-local ./invoice.xml
 npx -y liebreich-mcp-compliance xrechnung-local ./zugferd-invoice.pdf --json
+
+# Python (uvx zero install — PyPI liebreich 1.3.0, 0 mandatory deps)
+uvx liebreich xrechnung ./invoice.xml
+
+# Homebrew (macOS / Linux)
+brew install liebreich-software/tap/liebreich-mcp-compliance
 ```
 
 Catches `XML-XXE-GUARD`, `BR-DE-15` / Leitweg-ID Mod-97, `BR-DE-1`, `BR-DE-2`, `BR-DE-17`, `BR-CO-10`, `BR-CO-15`, and ISO 13616 IBAN Mod-97.
@@ -53,19 +66,21 @@ claude mcp add --transport http liebreich https://liebreichsoftware.com/mcp
 }
 ```
 
-### Stdio MCP Bridge (for stdio-only MCP clients — zero npm dependencies)
+### Stdio MCP Bridge (Node `npx` or Python `uvx` — zero dependencies)
 ```json
 {
   "mcpServers": {
     "liebreich": {
       "command": "npx",
-      "args": ["-y", "liebreich-mcp-compliance", "mcp"],
-      "env": {
-        "LIEBREICH_API_KEY": ""
-      }
+      "args": ["-y", "liebreich-mcp-compliance", "mcp"]
     }
   }
 }
+```
+Or via Python (`PyPI liebreich 1.3.0`, zero mandatory deps) or Homebrew:
+```bash
+uvx liebreich mcp                                            # Python stdio MCP bridge
+brew install liebreich-software/tap/liebreich-mcp-compliance # macOS / Linux CLI & bridge
 ```
 
 ---
@@ -100,7 +115,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 ---
 
-## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.0` · `Registry @1.6.0`)
+## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.0` · `PyPI @1.3.0` · `Official MCP Registry @1.5.0`)
 
 | # | Tool Name | What It Does |
 |---|---|---|
@@ -162,7 +177,7 @@ Machine-readable discovery manifests:
 ## Related Liebreich Open-Source, IDE & Cloud Ecosystems
 - **Documentation Hub & CISO Trust Evidence:** [Unified Docs Hub](https://liebreichsoftware.com/docs/) · [CSA CAIQ-Lite v4.0.3 (124 Controls)](https://liebreichsoftware.com/trust/caiq-lite.html) · [Trust Center](https://liebreichsoftware.com/trust/) · [Press & Benchmarks](https://liebreichsoftware.com/presse/)
 - **Official Python SDK & AI Agent Tools (`OpenAI / Anthropic / LangChain / CrewAI`):** [`Liebreich-Software/liebreich-python`](https://github.com/Liebreich-Software/liebreich-python)
-- **VS Code, WooCommerce & GitHub Actions (`v1.0.0+` Live Releases):** [LocalREST (`.vsix`)](https://liebreichsoftware.com/apps/localrest/) · [SBOM & EU CRA Guard (`.vsix`)](https://liebreichsoftware.com/apps/sbom-cra-guard/) · [CRA Vault Action (`@v1`)](https://liebreichsoftware.com/apps/cra-vault-github/) · [WooCommerce XRechnung (`v1.0.1 .zip`)](https://liebreichsoftware.com/de/woocommerce-xrechnung-plugin/) · [`kosit-erechnung-2027-benchmark`](https://github.com/Liebreich-Software/kosit-erechnung-2027-benchmark) · [`atlassian-connect-eos-2027-audit-cli@v1`](https://github.com/Liebreich-Software/atlassian-connect-eos-2027-audit-cli) · [`eu-compliance-action@v1`](https://github.com/Liebreich-Software/eu-compliance-action)
+- **VS Code, WooCommerce & GitHub Actions (`v1.0.0+` Live Releases):** [LocalREST (`.vsix`)](https://liebreichsoftware.com/apps/localrest/) · [SBOM & EU CRA Guard (`.vsix`)](https://liebreichsoftware.com/apps/sbom-cra-guard/) · [CRA Vault Action (`@v1`)](https://liebreichsoftware.com/apps/cra-vault-github/) · [WooCommerce XRechnung (`v1.0.1 .zip`)](https://liebreichsoftware.com/de/woocommerce-xrechnung-plugin/) · [`kosit-erechnung-2027-benchmark`](https://github.com/Liebreich-Software/kosit-erechnung-2027-benchmark) · [`atlassian-connect-eos-2027-audit-cli@v1`](https://github.com/Liebreich-Software/atlassian-connect-eos-2027-audit-cli) · [`eu-compliance-action@v2`](https://github.com/Liebreich-Software/eu-compliance-action)
 - **Atlassian `Runs on Atlassian` Connect-EOS `31.01.2027` Suite (`19` Live Forge Apps · `19/19` Free 1–10u · `18/19` Approved Privacy & Security SAQ, 1 pending: ZeroLeak Jira):** [All 19 Forge Apps](https://liebreichsoftware.com/apps/) · [A4 CISO Approval Sheet](https://liebreichsoftware.com/de/atlassian-freigabe/) · [CSA CAIQ-Lite v4.0.3](https://liebreichsoftware.com/trust/caiq-lite.html) · [Zero-Egress Trust Center](https://liebreichsoftware.com/trust/)
-- **8 Live Offline JetBrains Marketplace IDE Plugins + 4 Staged Java 25 RCs (Zero Egress):** [All JetBrains Plugins](https://liebreichsoftware.com/apps/jetbrains/) · [JetBrains Quickstart Docs](https://liebreichsoftware.com/docs/jetbrains/) · [dbt Studio (#37929 · `v2027.1.0`)](https://liebreichsoftware.com/docs/jetbrains/dbt-studio/) · [NIS2 & DORA Guard (#37721)](https://liebreichsoftware.com/docs/jetbrains/nis2/first-scan/) · [ZeroLeak Pro (#37129) / Lite (#37739)](https://liebreichsoftware.com/docs/jetbrains/zeroleak/first-scan/) · [XRechnung Pro (#37131) / Lite (#37588)](https://liebreichsoftware.com/docs/jetbrains/xrechnung/first-validation/) · [BFSG Pro (#37130) / Lite (#37740)](https://liebreichsoftware.com/docs/jetbrains/bfsg/first-audit/)
+- **8 Live Offline JetBrains Marketplace IDE Plugins + 4 Staged Java 25 RCs (Zero Egress):** [All JetBrains Plugins](https://liebreichsoftware.com/apps/jetbrains/) · [JetBrains Quickstart Docs](https://liebreichsoftware.com/docs/jetbrains/) · [dbt Studio (#37929 · `v2027.1.1`)](https://liebreichsoftware.com/docs/jetbrains/dbt-studio/) · [NIS2 & DORA Guard (#37721)](https://liebreichsoftware.com/docs/jetbrains/nis2/first-scan/) · [ZeroLeak Pro (#37129) / Lite (#37739)](https://liebreichsoftware.com/docs/jetbrains/zeroleak/first-scan/) · [XRechnung Pro (#37131) / Lite (#37588)](https://liebreichsoftware.com/docs/jetbrains/xrechnung/first-validation/) · [BFSG Pro (#37130) / Lite (#37740)](https://liebreichsoftware.com/docs/jetbrains/bfsg/first-audit/)
 - **Official n8n Community Node & Apify:** [`n8n-nodes-liebreich`](https://www.npmjs.com/package/n8n-nodes-liebreich) · [`apify.com/liebreich-software`](https://apify.com/liebreich-software)
