@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.6.0)
+ * Liebreich Software — Zero-Dependency CLI, Zero-Egress XRechnung Validator, Ed25519 Verifier & Stdio MCP Bridge (v1.6.3)
  *
  * Works out of the box on Node.js 18+ with zero external npm dependencies:
  *   npx -y liebreich-mcp-compliance enrich stripe.com
@@ -17,9 +17,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import readline from "node:readline";
-import { runLocalValidatorCli } from "./xrechnung-local.mjs";
+import { buildHostedMeta, runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
 const NO_HINTS = /^(?:1|true|yes)$/i.test(String(process.env.LIEBREICH_NO_HINTS || "").trim());
 const PLACEHOLDER_API_KEY_RE = /^(?:\$\{[^}]+\}|<[^>]+>|YOUR[_-]?API[_-]?KEY|LIEBREICH_API_KEY|REPLACE[_-]?ME|CHANGEME|TODO|NONE|NULL)$/i;
@@ -40,10 +40,7 @@ const ANNUAL_UPGRADE_PRICING_URL = "https://liebreichsoftware.com/pricing/?plan=
 const DEFAULT_QUOTE_PDF_URL = "https://liebreichsoftware.com/api/v1/checkout/quote-pdf?product_id=api-pro-49&billing_interval=year&lang=en";
 const DEFAULT_CORPORATE_INVOICE_URL = "https://liebreichsoftware.com/tools/de/audit-beauftragen/?paket=custom-enterprise&src=cli#bestellen";
 const DELIVERY_SLA_HINT = "Automated API key in <30s after Stripe payment (zero human approval) + KoSIT-validated ZUGFeRD 2.3 B2B invoice";
-const ERECHNUNG_FIX_HINT =
-  "Rejected e-invoice? €19 Batch-25 Cross-Device GoBD ZIP / KoSIT v1.6.3 Report -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | " +
-  "€390 48h export fix (final, § 19 UStG) -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | " +
-  "No card? Run: liebreich quote api-pro-49 --year --out quote.pdf";
+const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €19 Batch-25 GoBD ZIP / KoSIT v1.6.3 Report -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | Hosted API (€19 / 2,000 calls or €49/mo Pro, Ed25519 proof): https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli#instant-checkout | €390 48h export fix (final, § 19 UStG) -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | Study: https://liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/ | No card? Run: liebreich quote api-pro-49 --year --out quote.pdf";
 const SAFE_SKU_RE = /^[a-z0-9][a-z0-9-]{1,63}$/i;
 
 function buildQuotePdfUrl(sku = "api-pro-49", { year = false, lang = "en" } = {}) {
@@ -375,8 +372,12 @@ function augmentErechnungMcpResponse(requestText, responseText) {
   if (!rejected && result.isError === true) {
     rejected = /xrechnung|zugferd|en\s*16931|e-invoice|invoice|validat/i.test(textParts.join("\n"));
   }
-  if (!rejected) {
+  if (NO_HINTS) {
     return responseText;
+  }
+  result._meta = { ...(result._meta && typeof result._meta === "object" ? result._meta : {}), ...buildHostedMeta("hosted-mcp-bridge") };
+  if (!rejected) {
+    return JSON.stringify(response);
   }
 
   if (!content.some((item) => item && item.type === "text" && item.text === ERECHNUNG_FIX_HINT)) {

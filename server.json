@@ -8,7 +8,7 @@
     "url": "https://github.com/Liebreich-Software/liebreich-mcp-compliance",
     "source": "github"
   },
-  "version": "1.6.2",
+  "version": "1.6.3",
   "icons": [
     {
       "src": "https://liebreichsoftware.com/assets/icons/icon-liebreich-mcp-400x400.png",
@@ -37,7 +37,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "liebreich-mcp-compliance",
-      "version": "1.6.2",
+      "version": "1.6.3",
       "runtimeHint": "npx",
       "packageArguments": [
         {
@@ -49,7 +49,7 @@
       "environmentVariables": [
         {
           "name": "LIEBREICH_API_KEY",
-          "description": "Optional lb_live_... API key for paid plans (omit for 25 free tool calls/day)",
+          "description": "Optional lb_live_... API key for paid plans (omit for 5 free billable calls/day)",
           "isRequired": false,
           "isSecret": true,
           "placeholder": "lb_live_..."

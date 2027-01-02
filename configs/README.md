@@ -4,7 +4,7 @@ All configs target the live publisher-operated Streamable HTTP endpoint (`https:
 
 | Client | Mode | File | Auth / Upgrade |
 |---|---|---|---|
-| **Claude Desktop** | `npx` stdio bridge | `claude-desktop.npx.json` | Empty `LIEBREICH_API_KEY` = 25 free calls/day; set `lb_live_...` for paid tier |
+| **Claude Desktop** | `npx` stdio bridge | `claude-desktop.npx.json` | Empty `LIEBREICH_API_KEY` = 5 free billable calls/day; set `lb_live_...` for paid tier |
 | **Claude Desktop** | `uvx` (`mcp-proxy`, works today) | `claude-desktop.uvx.json` | Empty `API_ACCESS_TOKEN` = free tier; set `lb_live_...` for paid tier |
 | **Claude Desktop** | `uvx` native (`liebreich>=1.4.0`) | `claude-desktop.uvx-native.json` | Zero-dep stdlib bridge from `engine/liebreich_mcp_uvx_bridge.py` |
 | **Claude Desktop** | Native Custom Connector UI | Settings -> Connectors -> `https://liebreichsoftware.com/mcp` | Zero-auth Streamable HTTP |

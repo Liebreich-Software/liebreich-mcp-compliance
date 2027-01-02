@@ -15,6 +15,31 @@ export const RULE_DOCS_URL = "https://liebreichsoftware.com/tools/de/xrechnung-f
 export const KOSIT_REPORT_URL = "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-bridge-title";
 export const DIAGNOSE_URL = "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#diagnose-ohne-rechnung";
 export const FIX_PACK_URL = "https://liebreichsoftware.com/de/e-rechnung-48h-fix/";
+export const BENCHMARK_STUDY_URL = "https://liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/";
+export const PREPAID_19_URL = "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=xrechnung-local#instant-checkout";
+export const PRO_49_URL = "https://liebreichsoftware.com/pricing/?plan=api-pro-49&src=xrechnung-local#instant-checkout";
+export const BATCH25_URL = "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root";
+export function buildHostedMeta(engine = "local-preflight-zero-egress") {
+  const isLocal = engine === "local-preflight-zero-egress";
+  return {
+    engine,
+    hostedCertification: {
+      engine: "KoSIT v1.6.3 + Ed25519 Signed GoBD Audit Proof (German RAM-only, 0 disk storage)",
+      noteEn: isLocal
+        ? "Local pre-check omits full KoSIT v1.6.3 Schematron & Ed25519 GoBD audit proof. Hosted API: €19 / 2,000 calls or €49/mo Pro (final, § 19 UStG)."
+        : "Need Batch-25 GoBD audit proof, 2,000 Pro calls (€19), or €49/mo API Pro (final, § 19 UStG)?",
+      noteDe: isLocal
+        ? "Lokale Vorprüfung ohne KoSIT-v1.6.3-Schematron & Ed25519-GoBD-Nachweis. Hosted-API: 19 € / 2.000 Calls oder 49 €/Mo Pro (Endpreis, § 19 UStG)."
+        : "25er-Batch-GoBD-Nachweis, 2.000 Pro-Calls (19 €) oder 49 €/Mo API Pro (Endpreis, § 19 UStG).",
+      prepaidUrl: PREPAID_19_URL,
+      proUrl: PRO_49_URL,
+      batch25Url: BATCH25_URL,
+      benchmarkStudyUrl: BENCHMARK_STUDY_URL,
+      benchmarkStudyEnUrl: `${BENCHMARK_STUDY_URL}?lang=en`,
+      quoteCli: "liebreich quote api-pro-49 --year --out quote.pdf",
+    },
+  };
+}
 export const RULE_DOC_URLS = Object.freeze({
   "BR-CO-10": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
   "BR-CO-11": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-10-summenfehler/",
@@ -50,13 +75,8 @@ export const RULE_DOC_URLS = Object.freeze({
   "SEVDESK": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/datev-lexware-sevdesk-abgelehnt/",
   "PFLICHT-2027": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/pflicht-2027-800000-euro-check/",
 });
-export const FIX_PACK_HINT =
-  "Rejected e-invoice? €19 Batch-25 Cross-Device GoBD ZIP / KoSIT v1.6.3 Report (§ 19 UStG): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | " +
-  "€390 48h Export Fix: https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | " +
-  "No card? liebreich quote api-pro-49 --year --out quote.pdf (or LIEBREICH_NO_HINTS=1 to silence)";
-export const PASS_AUDITOR_HINT =
-  "Need an auditor-grade Ed25519-signed KoSIT v1.6.3 PDF Prüfprotokoll (GoBD / Steuerberater, €19 RAM-only)? " +
-  "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel | No card? liebreich quote api-pro-49 --year --out quote.pdf";
+export const FIX_PACK_HINT = "Rejected e-invoice? €19 Batch-25 GoBD ZIP / KoSIT v1.6.3 Report -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | Hosted API (€19 / 2,000 calls or €49/mo Pro, Ed25519 proof): https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli#instant-checkout | €390 48h export fix (final, § 19 UStG) -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | Study: https://liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/ | No card? Run: liebreich quote api-pro-49 --year --out quote.pdf";
+export const PASS_AUDITOR_HINT = "Local pre-check passed (0 bytes uploaded). Need hosted KoSIT v1.6.3 + Ed25519-signed GoBD audit proof? EN/DE: €19 / 2,000 calls or €49/mo Pro (final, § 19 UStG) -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel | API: https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli#instant-checkout | No card? liebreich quote api-pro-49 --year --out quote.pdf (LIEBREICH_NO_HINTS=1 to silence)";
 export const XPTY0004_RULE_ID = "XPTY0004_SILENT_CRASH_GUARD";
 
 function countDirectChildBlocks(xml, localTag) {
@@ -910,7 +930,9 @@ function finalize(fileLabel, syntax, profile, findings, summary = {}) {
     summary,
     findings: enriched,
     ruleDocsUrl: RULE_DOCS_URL,
+    benchmarkStudyUrl: BENCHMARK_STUDY_URL,
     ...(valid ? {} : { kositReportUrl: KOSIT_REPORT_URL, fixPackUrl: FIX_PACK_URL }),
+    ...(/^(?:1|true|yes)$/i.test(String(process.env.LIEBREICH_NO_HINTS || "").trim()) ? {} : { _meta: buildHostedMeta("local-preflight-zero-egress") }),
   };
 }
 

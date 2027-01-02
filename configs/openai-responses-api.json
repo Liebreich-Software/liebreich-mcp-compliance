@@ -5,7 +5,7 @@
     {
       "type": "mcp",
       "server_label": "liebreich_eu_compliance",
-      "server_description": "15 deterministic primary-source EU compliance & B2B enrichment tools (XRechnung 3.0.2, ZUGFeRD 2.3, EU CRA Art. 14 / ENISA EUVD, WCAG 2.2 / BFSG, GDPR, NIS2/DORA, VIES/LEI, CISA KEV/EPSS) with Ed25519 attestations. Omit headers for 25 free calls/day; attach X-API-Key for paid tiers.",
+      "server_description": "15 deterministic primary-source EU compliance & B2B enrichment tools (XRechnung 3.0.2, ZUGFeRD 2.3, EU CRA Art. 14 / ENISA EUVD, WCAG 2.2 / BFSG, GDPR, NIS2/DORA, VIES/LEI, CISA KEV/EPSS) with Ed25519 attestations. Omit headers for 5 free billable calls/day; attach X-API-Key for paid tiers.",
       "server_url": "https://liebreichsoftware.com/mcp",
       "allowed_tools": [
         "validate_erechnung_xml",

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(__dirname, "../bin/liebreich.mjs");
-const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €19 Batch-25 Cross-Device GoBD ZIP / KoSIT v1.6.3 Report -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | €390 48h export fix (final, § 19 UStG) -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | No card? Run: liebreich quote api-pro-49 --year --out quote.pdf";
+const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €19 Batch-25 GoBD ZIP / KoSIT v1.6.3 Report -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | Hosted API (€19 / 2,000 calls or €49/mo Pro, Ed25519 proof): https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli#instant-checkout | €390 48h export fix (final, § 19 UStG) -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | Study: https://liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/ | No card? Run: liebreich quote api-pro-49 --year --out quote.pdf";
 
 async function withMockServer(handler, fn) {
   const server = http.createServer(handler);
@@ -244,7 +244,10 @@ test("stdio MCP bridge appends red-only e-invoice remediation text content", asy
     assert.equal(lines.length, 2);
     assert.equal(lines[0].result.content.length, 2);
     assert.equal(lines[0].result.content.at(-1).text, ERECHNUNG_FIX_HINT);
+    assert.equal(lines[0].result._meta.engine, "hosted-mcp-bridge");
+    assert.equal(lines[0].result._meta.hostedCertification.prepaidUrl, "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=xrechnung-local#instant-checkout");
     assert.equal(lines[1].result.content.length, 1);
+    assert.equal(lines[1].result._meta.engine, "hosted-mcp-bridge");
     assert.ok(!JSON.stringify(lines[1]).includes(ERECHNUNG_FIX_HINT));
   });
 });
@@ -446,6 +449,13 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     const jValid = JSON.parse(rValid.stdout);
     assert.equal(jValid.valid, true);
     assert.equal(jValid.zeroEgress, true);
+    assert.equal(jValid._meta.engine, "local-preflight-zero-egress");
+    assert.match(jValid._meta.hostedCertification.noteEn, /2,000 calls/);
+    assert.match(jValid._meta.hostedCertification.noteDe, /2\.000 Calls/);
+    assert.equal(jValid.benchmarkStudyUrl, "https://liebreichsoftware.com/studien/kosit-xrechnung-2027-validator-benchmark/");
+    const rNoHint = await runCli(["xrechnung-local", validPath, "--json"], { env: { ...offlineEnv, LIEBREICH_NO_HINTS: "1" } });
+    assert.equal(JSON.parse(rNoHint.stdout)._meta, undefined);
+    assert.equal(rNoHint.stderr, "");
 
     const rPdf = await runCli(["xrechnung-local", pdfPath, "--json"], { env: offlineEnv });
     assert.equal(rPdf.status, 0, rPdf.stderr);
@@ -613,6 +623,9 @@ test("Directory metadata (server.json, glama.json, smithery.yaml) and turnkey co
   assert.ok(serverJson.packages[0].packageArguments.some((a) => a.type === "positional" && a.value === "mcp"));
   assert.equal(serverJson.remotes[0].type, "streamable-http");
   assert.equal(serverJson.remotes[0].url, "https://liebreichsoftware.com/api/v1/mcp");
+  assert.equal(serverJson.version, "1.6.3");
+  assert.match(serverJson.packages[0].environmentVariables[0].description, /5 free billable calls\/day/);
+  assert.ok(!serverJson.packages[0].environmentVariables[0].description.includes("25 free"));
 
   // 2. Glama schema constraints
   const glamaJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "glama.json"), "utf8"));
