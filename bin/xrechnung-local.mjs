@@ -51,7 +51,114 @@ export const RULE_DOC_URLS = Object.freeze({
   "PFLICHT-2027": "https://liebreichsoftware.com/tools/de/xrechnung-fehler/pflicht-2027-800000-euro-check/",
 });
 export const FIX_PACK_HINT =
-  "Rejected e-invoice before 01.01.2027? KoSIT Validator Report (€19 final § 19 UStG): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-bridge-title | €19 Single-Error Diagnosis (0 upload): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#diagnose-ohne-rechnung | 48h Export Fix (up to 5 files, €390 final § 19 UStG): https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | 23 Error Guides: https://liebreichsoftware.com/tools/de/xrechnung-fehler/";
+  "Rejected e-invoice? €19 Batch-25 Cross-Device GoBD ZIP / KoSIT v1.6.3 Report (§ 19 UStG): https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | " +
+  "€390 48h Export Fix: https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | " +
+  "No card? liebreich quote api-pro-49 --year --out quote.pdf (or LIEBREICH_NO_HINTS=1 to silence)";
+export const PASS_AUDITOR_HINT =
+  "Need an auditor-grade Ed25519-signed KoSIT v1.6.3 PDF Prüfprotokoll (GoBD / Steuerberater, €19 RAM-only)? " +
+  "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-pro-panel | No card? liebreich quote api-pro-49 --year --out quote.pdf";
+export const XPTY0004_RULE_ID = "XPTY0004_SILENT_CRASH_GUARD";
+
+function countDirectChildBlocks(xml, localTag) {
+  return getBlocks(xml, localTag).length;
+}
+
+function scanXpty0004SilentCrash(rawXml, isUbl, rootLocal, add) {
+  if (isUbl) {
+    const supParty = getBlocks(getBlocks(rawXml, "AccountingSupplierParty")[0] || "", "Party")[0] || "";
+    const supLe = getBlocks(supParty, "PartyLegalEntity");
+    if (supLe.length > 1) {
+      add(
+        XPTY0004_RULE_ID,
+        "ERROR",
+        "BT-27",
+        "KoSIT v1.6.3 XPTY0004 silent-crash risk (BR-06 / BT-27)",
+        `Seller cac:PartyLegalEntity appears ${supLe.length}x (EN 16931 max: 1) — crashes raw KoSIT v1.6.3 with HTTP 422 / false valid="true" step.`,
+        "Keep exactly one <cac:PartyLegalEntity> (BT-27) under AccountingSupplierParty/Party."
+      );
+    }
+    const cusParty = getBlocks(getBlocks(rawXml, "AccountingCustomerParty")[0] || "", "Party")[0] || "";
+    const cusLe = getBlocks(cusParty, "PartyLegalEntity");
+    if (cusLe.length > 1) {
+      add(
+        XPTY0004_RULE_ID,
+        "ERROR",
+        "BT-44",
+        "KoSIT v1.6.3 XPTY0004 silent-crash risk (BR-07 / BT-44)",
+        `Buyer cac:PartyLegalEntity appears ${cusLe.length}x (EN 16931 max: 1) — aborts KoSIT Schematron validation.`,
+        "Keep exactly one <cac:PartyLegalEntity> (BT-44) under AccountingCustomerParty/Party."
+      );
+    }
+    const lineTag = rootLocal === "CreditNote" ? "CreditNoteLine" : "InvoiceLine";
+    const headerOnly = stripElementBlocks(rawXml, lineTag);
+    const hdrPeriods = countDirectChildBlocks(headerOnly, "InvoicePeriod");
+    if (hdrPeriods > 1) {
+      add(
+        XPTY0004_RULE_ID,
+        "ERROR",
+        "BT-73/BT-74",
+        "KoSIT v1.6.3 XPTY0004 silent-crash risk (PEPPOL-EN16931-R110/R111)",
+        `Document-level cac:InvoicePeriod appears ${hdrPeriods}x (EN 16931 max: 1) — crashes xs:date() in KoSIT XRechnung 2.6.0.`,
+        "Keep at most one document-level <cac:InvoicePeriod> (BG-14) or move line periods into InvoiceLine (BG-26)."
+      );
+    }
+    for (const lb of getBlocks(rawXml, lineTag)) {
+      const item = getBlocks(lb, "Item")[0] || "";
+      for (const prop of getBlocks(item, "AdditionalItemProperty")) {
+        const vals = countDirectChildBlocks(prop, "Value");
+        if (vals > 1) {
+          add(
+            XPTY0004_RULE_ID,
+            "ERROR",
+            "BT-161",
+            "KoSIT v1.6.3 XPTY0004 silent-crash risk (BR-DE-CVD-05)",
+            `cbc:Value inside AdditionalItemProperty appears ${vals}x (max: 1) — aborts KoSIT v1.6.3.`,
+            "Emit one <cbc:Value> per <cac:AdditionalItemProperty> (BG-32)."
+          );
+        }
+      }
+    }
+    return;
+  }
+
+  // UN/CEFACT CII
+  for (const lb of getBlocks(rawXml, "IncludedSupplyChainTradeLineItem")) {
+    const agr = getBlocks(lb, "SpecifiedLineTradeAgreement")[0] || "";
+    const gross = getBlocks(agr, "GrossPriceProductTradePrice")[0] || "";
+    if (gross) {
+      const gCharges = countDirectChildBlocks(gross, "ChargeAmount");
+      if (gCharges > 1) {
+        add(XPTY0004_RULE_ID, "ERROR", "BT-148", "KoSIT v1.6.3 XPTY0004 silent-crash risk (PEPPOL-EN16931-R046)", `GrossPriceProductTradePrice/ram:ChargeAmount appears ${gCharges}x (max: 1).`, "Keep at most one <ram:ChargeAmount> (BT-148) in GrossPriceProductTradePrice.");
+      }
+      const allows = countDirectChildBlocks(gross, "AppliedTradeAllowanceCharge");
+      if (allows > 1) {
+        add(XPTY0004_RULE_ID, "ERROR", "BT-147", "KoSIT v1.6.3 XPTY0004 silent-crash risk (PEPPOL-EN16931-R046)", `GrossPriceProductTradePrice/ram:AppliedTradeAllowanceCharge appears ${allows}x (max: 1).`, "Consolidate multiple price discounts (BT-147, 0..1) into one ActualAmount or move to BG-27.");
+      }
+    }
+    const net = getBlocks(agr, "NetPriceProductTradePrice")[0] || "";
+    if (net) {
+      const nCharges = countDirectChildBlocks(net, "ChargeAmount");
+      if (nCharges > 1) {
+        add(XPTY0004_RULE_ID, "ERROR", "BT-146", "KoSIT v1.6.3 XPTY0004 silent-crash risk (PEPPOL-EN16931-R046/R120)", `NetPriceProductTradePrice/ram:ChargeAmount appears ${nCharges}x (max: 1).`, "Keep exactly one <ram:ChargeAmount> (BT-146) in NetPriceProductTradePrice.");
+      }
+    }
+    const lSet = getBlocks(lb, "SpecifiedLineTradeSettlement")[0] || "";
+    const lSum = getBlocks(lSet, "SpecifiedTradeSettlementLineMonetarySummation")[0] || "";
+    if (lSum) {
+      const lTotals = countDirectChildBlocks(lSum, "LineTotalAmount");
+      if (lTotals > 1) {
+        add(XPTY0004_RULE_ID, "ERROR", "BT-131", "KoSIT v1.6.3 XPTY0004 silent-crash risk (PEPPOL-EN16931-R120)", `LineTotalAmount appears ${lTotals}x in line summation (max: 1).`, "Keep exactly one <ram:LineTotalAmount> (BT-131) per line.");
+      }
+    }
+    const prod = getBlocks(lb, "SpecifiedTradeProduct")[0] || "";
+    for (const ch of getBlocks(prod, "ApplicableProductCharacteristic")) {
+      const vals = countDirectChildBlocks(ch, "Value");
+      if (vals > 1) {
+        add(XPTY0004_RULE_ID, "ERROR", "BT-161", "KoSIT v1.6.3 XPTY0004 silent-crash risk (BR-DE-CVD-05)", `ram:Value inside ApplicableProductCharacteristic appears ${vals}x (max: 1).`, "Emit one <ram:Value> (BT-161) per ApplicableProductCharacteristic block.");
+      }
+    }
+  }
+}
 
 export function resolveRuleDocUrl(ruleId, context = "") {
   const code = String(ruleId || "").trim().toUpperCase();
@@ -771,6 +878,9 @@ export function validateXmlBuffer(buf, { fileLabel = "invoice.xml", profile = "a
     }
   }
 
+  // Fail-closed KoSIT v1.6.3 XPTY0004 silent-crash guard (itplr-kosit/validator#214 & xrechnung#148)
+  scanXpty0004SilentCrash(rawXml, isUbl, rootLocal, add);
+
   return finalize(fileLabel, syntax, effectiveProfile, findings, {
     invoiceId: invId,
     issueDate,
@@ -831,11 +941,13 @@ export function validateLocalInvoiceFile(filePath, { profile = "auto" } = {}) {
 export function runLocalValidatorCli(argv = process.argv.slice(2)) {
   let asJson = false;
   let erpTicket = false;
+  let quiet = /^(?:1|true|yes)$/i.test(String(process.env.LIEBREICH_NO_HINTS || "").trim());
   let profile = "auto";
   const files = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--json") asJson = true;
+    else if (a === "--quiet") quiet = true;
     else if (a === "--erp-ticket") erpTicket = true;
     else if (a === "--profile" && argv[i + 1]) {
       profile = argv[i + 1];
@@ -896,8 +1008,11 @@ Flags:
     }
   }
   if (!allValid) {
-    console.error(FIX_PACK_HINT);
+    if (!quiet) console.error(FIX_PACK_HINT);
     return 1;
+  }
+  if (!quiet && !asJson) {
+    console.error(PASS_AUDITOR_HINT);
   }
   return 0;
 }

@@ -44,7 +44,7 @@
         "authentication": "headerAuth",
         "include": "all"
       },
-      "notes": "Free tier (25 billable calls/day) works with authentication='none'. For paid plans (agent-credits-19 EUR 19 / 500 calls, api-pro-49 EUR 49/mo / 25,000 calls, agency-299 EUR 299/mo / 250,000 calls; final prices per § 19 UStG), configure Header Auth with Name='X-API-Key' and Value='lb_live_...'. Alternatively install community package 'n8n-nodes-liebreich' for direct REST workflow nodes."
+      "notes": "Free tier (5 billable calls/day) works with authentication='none'. For paid plans (agent-credits-19 EUR 19 / 2,000 calls, api-pro-49 EUR 49/mo / 25,000 calls, agency-299 EUR 299/mo / 250,000 calls; final prices per § 19 UStG), configure Header Auth with Name='X-API-Key' and Value='lb_live_...'. Alternatively install community package 'n8n-nodes-liebreich' for direct REST workflow nodes."
     }
   ],
   "connections": {

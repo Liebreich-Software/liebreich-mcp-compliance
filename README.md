@@ -1,9 +1,9 @@
-# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.6.1`)
+# Liebreich Global B2B Enrichment & EU Compliance MCP Server + Zero-Dep CLI (`v1.6.2`)
 
 [![Install MCP Server in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=liebreich&config=eyJ1cmwiOiJodHRwczovL2xpZWJyZWljaHNvZnR3YXJlLmNvbS9tY3AifQ==)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=liebreich&config=%7B%22name%22%3A%22liebreich%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fliebreichsoftware.com%2Fmcp%22%7D)
 [![CI](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml/badge.svg)](https://github.com/Liebreich-Software/liebreich-mcp-compliance/actions/workflows/ci.yml)
-[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.6.1-16a34a?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=liebreich)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.liebreichsoftware%2Fcompliance@1.6.2-16a34a?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=liebreich)
 [![npm](https://img.shields.io/npm/v/liebreich-mcp-compliance?style=flat-square&color=cb3837)](https://www.npmjs.com/package/liebreich-mcp-compliance)
 [![PyPI](https://img.shields.io/pypi/v/liebreich?style=flat-square&color=3776AB)](https://pypi.org/project/liebreich/)
 [![WCAG 2.2 AA](https://liebreichsoftware.com/api/v1/badge.svg?domain=liebreichsoftware.com&kind=bfsg)](https://liebreichsoftware.com/verify/?domain=liebreichsoftware.com)
@@ -15,7 +15,7 @@
 
 Zero-authentication **Streamable HTTP Remote MCP Server**, **stdio MCP bridge**, **Ed25519 proof verifier**, and **zero-dependency Node.js 18+ CLI** operated in Germany by **[Liebreich Software](https://liebreichsoftware.com)**.
 
-Deterministic public-source B2B enrichment & EU compliance with **15 primary-source tools** (including `audit_cra_enisa_readiness` for EU CRA Art. 14 / ENISA EUVD + CISA KEV + EPSS and `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **46 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time · Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG. = 500 Pro calls, never expires)**.
+Deterministic public-source B2B enrichment & EU compliance with **15 primary-source tools** (including `audit_cra_enisa_readiness` for EU CRA Art. 14 / ENISA EUVD + CISA KEV + EPSS and `explain_en16931_rule` covering **26 canonical EN 16931 / XRechnung 3.0.2 Auto-Fix rules** & **46 German error-fix guides**) — zero local Docker containers, strict SSRF & XXE protection, **Ed25519 Proof-Carrying Attestations (`/.well-known/jwks.json`)**, zero disk persistence, and **headless AI agent prepaid wallets (€19 one-time · Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG. = 2,000 Pro calls, never expires)**.
 
 ---
 
@@ -107,7 +107,7 @@ npx -y liebreich-mcp-compliance erechnung ./invoice.xml
 npx -y liebreich-mcp-compliance audit https://example.com --json > report.json
 npx -y liebreich-mcp-compliance verify ./report.json --offline
 
-# Provision a €19 Prepaid Wallet (500 Pro calls, 120 req/min, never expires) right in your terminal
+# Provision a €19 Prepaid Wallet (2,000 Pro calls, 120 req/min, never expires) right in your terminal
 npx -y liebreich-mcp-compliance wallet
 ```
 
@@ -115,7 +115,7 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 
 ---
 
-## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.1` · `PyPI @1.3.1` · `Official MCP Registry @1.6.1`)
+## 3. All 15 Live Deterministic MCP Tools (`npm @1.6.2` · `PyPI @1.3.1` · `Official MCP Registry @1.6.2`)
 
 | # | Tool Name | What It Does |
 |---|---|---|
@@ -129,15 +129,15 @@ Pass `--json` on any command for raw JSON output into `jq` or CI pipelines.
 | 8 | **`audit_domain_security`** | SPF (10-lookup limit), DMARC, CAA, TLS certificate, HTTP security headers, RDAP & 75+ tech fingerprints. |
 | 9 | **`extract_dach_impressum`** | Structured German/Austrian/Swiss legal notice (§ 5 DDG) CEO, VAT & Handelsregister extractor. |
 | 10 | **`get_instant_compliance_checkout`** | Live self-serve pricing catalog & pre-filled Stripe Checkout URLs. |
-| 11 | **`start_agent_checkout`** | **Headless Agent Commerce (Step 1/2):** Create a 1-tap Stripe approval link (€19 = 500 Pro calls, zero subscription) + cryptographic `claim_token`. |
+| 11 | **`start_agent_checkout`** | **Headless Agent Commerce (Step 1/2):** Create a 1-tap Stripe approval link (€19 = 2,000 Pro calls, zero subscription) + cryptographic `claim_token`. |
 | 12 | **`claim_agent_purchase`** | **Headless Agent Commerce (Step 2/2):** Exchange paid `session_id` + `claim_token` for your live `lb_live_...` API key directly in memory (accepted via `X-API-Key`, `X-Liebreich-Api-Key`, or `Authorization: Bearer`). |
-| 13 | **`get_agent_upgrade_checkout`** | **Autonomous Upgrade Handshake:** Create an instant Stripe Checkout URL + `claim_token` for `agent-credits-19` (€19 = 500 calls), `api-pro-49` (€49/mo), `radar-pro-39` (€39/mo), or `agency-299` (€299/mo) — all final prices (§ 19 UStG). |
+| 13 | **`get_agent_upgrade_checkout`** | **Autonomous Upgrade Handshake:** Create an instant Stripe Checkout URL + `claim_token` for `agent-credits-19` (€19 = 2,000 calls), `api-pro-49` (€49/mo), `radar-pro-39` (€39/mo), or `agency-299` (€299/mo) — all final prices (§ 19 UStG). |
 | 14 | **`explain_en16931_rule`** | **Deterministic EN 16931 / XRechnung 3.0.2 Rule Explainer:** Look up any of **26 canonical Auto-Fix rules** (`BR-DE-*`, `BR-CO-*`, `BR-AE-08`, `BR-E-10`, `PEPPOL-EN16931-R008/R010`) with UBL 2.1 + CII before/after XML snippets and direct links to our **23 German error-fix guides** (read-only, zero storage). |
 | 15 | **`audit_cra_enisa_readiness`** | **EU CRA Art. 14 / ENISA EUVD Readiness Check:** Cross-check public CVE IDs (`<= 250`) and zero-egress hygiene booleans against ENISA EUVD, CISA KEV & FIRST EPSS (`< 32 KiB` body limit, optional anonymized `repoHash`/`X-Liebreich-Repo-Hash`, Ed25519 signed, honest `enisaSrpSubmissionApiAvailable: false` — ENISA SRP requires manual EU Login + MFA). |
 
 ### Instant `LIEBREICH_API_KEY` Quickstart (`120 req/min`, Unmasked Fixes)
 ```bash
-# 1. Start 1-tap Stripe checkout (€19 one-time = 500 Pro calls, never expires, § 19 UStG)
+# 1. Start 1-tap Stripe checkout (€19 one-time = 2,000 Pro calls, never expires, § 19 UStG)
 npx -y liebreich-mcp-compliance wallet agent-credits-19
 # 2. Claim your live key into your shell & activate immediately (accepted via X-API-Key & Bearer)
 npx -y liebreich-mcp-compliance claim cs_live_... clm_...

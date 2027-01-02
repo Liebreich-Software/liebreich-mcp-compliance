@@ -1,8 +1,8 @@
 """Turnkey OpenAI Agents SDK (Python) client for Liebreich EU Compliance MCP.
 
-Free tier (25 billable tool calls/day) works with zero credentials.
+Free tier (5 billable tool calls/day) works with zero credentials.
 Set LIEBREICH_API_KEY=lb_live_... to unlock paid tiers:
-  - agent-credits-19: EUR 19 one-time / 500 calls (120 req/min, never expires)
+  - agent-credits-19: EUR 19 one-time / 2,000 calls (120 req/min, never expires)
   - api-pro-49: EUR 49/mo / 25,000 calls (120 req/min)
   - agency-299: EUR 299/mo / 250,000 calls (300 req/min)
 All prices are final prices per § 19 UStG (no VAT charged).

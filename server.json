@@ -8,7 +8,7 @@
     "url": "https://github.com/Liebreich-Software/liebreich-mcp-compliance",
     "source": "github"
   },
-  "version": "1.6.1",
+  "version": "1.6.2",
   "icons": [
     {
       "src": "https://liebreichsoftware.com/assets/icons/icon-liebreich-mcp-400x400.png",
@@ -37,7 +37,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "liebreich-mcp-compliance",
-      "version": "1.6.1",
+      "version": "1.6.2",
       "runtimeHint": "npx",
       "packageArguments": [
         {
@@ -67,7 +67,7 @@
       "headers": [
         {
           "name": "X-API-Key",
-          "description": "Optional lb_live_... API key for paid plans (agent-credits-19 EUR 19 / 500 calls; api-pro-49 EUR 49/mo or EUR 470.40/yr Save 20% / 25,000 calls; agency-299 EUR 299/mo / 250,000 calls; agency-erechnung-299 EUR 299/mo & partner-erechnung-799 EUR 799/mo White-Label EN-16931 API; § 19 UStG)",
+          "description": "Optional lb_live_... API key for paid plans (agent-credits-19 EUR 19 / 2,000 calls; api-pro-49 EUR 49/mo or EUR 470.40/yr Save 20% / 25,000 calls; agency-299 EUR 299/mo / 250,000 calls; agency-erechnung-299 EUR 299/mo & partner-erechnung-799 EUR 799/mo White-Label EN-16931 API; § 19 UStG)",
           "isRequired": false,
           "isSecret": true,
           "placeholder": "lb_live_..."

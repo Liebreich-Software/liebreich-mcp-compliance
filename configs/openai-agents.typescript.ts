@@ -1,9 +1,9 @@
 /**
  * Turnkey OpenAI Agents SDK (TypeScript) client for Liebreich EU Compliance MCP.
  *
- * Free tier (25 billable calls/day) requires no API key.
+ * Free tier (5 billable calls/day) requires no API key.
  * Set LIEBREICH_API_KEY=lb_live_... for paid plans:
- *   - agent-credits-19: EUR 19 one-time / 500 calls (120 req/min)
+ *   - agent-credits-19: EUR 19 one-time / 2,000 calls (120 req/min)
  *   - api-pro-49: EUR 49/mo / 25,000 calls (120 req/min)
  *   - agency-299: EUR 299/mo / 250,000 calls (300 req/min)
  * Final prices per § 19 UStG (no VAT charged).

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(__dirname, "../bin/liebreich.mjs");
-const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €390 48h export fix (final, § 19 UStG) + KoSIT report -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/";
+const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €19 Batch-25 Cross-Device GoBD ZIP / KoSIT v1.6.3 Report -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | €390 48h export fix (final, § 19 UStG) -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | No card? Run: liebreich quote api-pro-49 --year --out quote.pdf";
 
 async function withMockServer(handler, fn) {
   const server = http.createServer(handler);
@@ -466,8 +466,8 @@ test("xrechnung-local zero-egress validator passes valid UBL/CII/ZUGFeRD-PDF and
     assert.equal(byId["BR-CO-15"].doc_url, "https://liebreichsoftware.com/tools/de/xrechnung-fehler/br-co-15/");
     assert.equal(jBroken.kositReportUrl, "https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/#kosit-bridge-title");
     assert.equal(jBroken.fixPackUrl, "https://liebreichsoftware.com/de/e-rechnung-48h-fix/");
-    assert.match(rBroken.stderr, /xrechnung-zugferd-pruefen\/#kosit-bridge-title/);
-    assert.match(rBroken.stderr, /#diagnose-ohne-rechnung/);
+    assert.match(rBroken.stderr, /xrechnung-zugferd-pruefen\/\?paket=erechnung-batch25-19#batch25-root/);
+    assert.match(rBroken.stderr, /\/de\/e-rechnung-48h-fix\//);
     assert.ok(!rBroken.stderr.includes("#kosit-pro-panel"));
     assert.match(rBroken.stderr, /\/de\/e-rechnung-48h-fix\//);
     assert.match(rBroken.stderr, /§ 19 UStG/);

@@ -19,8 +19,9 @@ import fs from "node:fs";
 import readline from "node:readline";
 import { runLocalValidatorCli } from "./xrechnung-local.mjs";
 
-const VERSION = "1.6.1";
+const VERSION = "1.6.2";
 const BASE_URL = (process.env.LIEBREICH_BASE_URL || "https://liebreichsoftware.com").replace(/\/+$/, "");
+const NO_HINTS = /^(?:1|true|yes)$/i.test(String(process.env.LIEBREICH_NO_HINTS || "").trim());
 const PLACEHOLDER_API_KEY_RE = /^(?:\$\{[^}]+\}|<[^>]+>|YOUR[_-]?API[_-]?KEY|LIEBREICH_API_KEY|REPLACE[_-]?ME|CHANGEME|TODO|NONE|NULL)$/i;
 function cleanApiKey(raw) {
   const key = String(raw || "").trim();
@@ -36,8 +37,24 @@ const SIGNING_SPEC = "liebreich-attestation-v1\\n<kid>\\n<issuedAtIso>\\n<payloa
 const DEFAULT_JWKS_URL = `${BASE_URL}/.well-known/jwks.json`;
 const UPGRADE_PRICING_URL = "https://liebreichsoftware.com/pricing/?plan=agent-credits-19&src=cli#instant-checkout";
 const ANNUAL_UPGRADE_PRICING_URL = "https://liebreichsoftware.com/pricing/?plan=api-pro-49&billing_interval=year&src=cli#instant-checkout";
+const DEFAULT_QUOTE_PDF_URL = "https://liebreichsoftware.com/api/v1/checkout/quote-pdf?product_id=api-pro-49&billing_interval=year&lang=en";
+const DEFAULT_CORPORATE_INVOICE_URL = "https://liebreichsoftware.com/tools/de/audit-beauftragen/?paket=custom-enterprise&src=cli#bestellen";
 const DELIVERY_SLA_HINT = "Automated API key in <30s after Stripe payment (zero human approval) + KoSIT-validated ZUGFeRD 2.3 B2B invoice";
-const ERECHNUNG_FIX_HINT = "Rejected e-invoice? €390 48h export fix (final, § 19 UStG) + KoSIT report -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/";
+const ERECHNUNG_FIX_HINT =
+  "Rejected e-invoice? €19 Batch-25 Cross-Device GoBD ZIP / KoSIT v1.6.3 Report -> https://liebreichsoftware.com/tools/de/xrechnung-zugferd-pruefen/?paket=erechnung-batch25-19#batch25-root | " +
+  "€390 48h export fix (final, § 19 UStG) -> https://liebreichsoftware.com/de/e-rechnung-48h-fix/ | " +
+  "No card? Run: liebreich quote api-pro-49 --year --out quote.pdf";
+const SAFE_SKU_RE = /^[a-z0-9][a-z0-9-]{1,63}$/i;
+
+function buildQuotePdfUrl(sku = "api-pro-49", { year = false, lang = "en" } = {}) {
+  const cleanSku = String(sku || "api-pro-49").trim();
+  if (!SAFE_SKU_RE.test(cleanSku)) {
+    throw new Error(`Invalid product SKU '${cleanSku}'`);
+  }
+  const cleanLang = String(lang || "en").trim().toLowerCase() === "de" ? "de" : "en";
+  const intervalPart = year ? "&billing_interval=year" : "";
+  return `${BASE_URL}/api/v1/checkout/quote-pdf?product_id=${encodeURIComponent(cleanSku)}${intervalPart}&lang=${cleanLang}`;
+}
 
 function buildHeaders(contentType = "application/json", accept = "application/json") {
   const headers = {
@@ -60,10 +77,11 @@ function formatRetryAfterLine(retryAfter) {
   return /^\d+$/.test(raw) ? `Retry-After: ${raw}s` : `Retry-After: ${raw}`;
 }
 
-function resolve402UpgradeLinks(data, hdrUpgrade = null, hdrAnnual = null) {
+function resolve402UpgradeLinks(data, hdrUpgrade = null, hdrAnnual = null, hdrQuote = null) {
   const sc = data?.error?.data?.stripeCheckout || {};
   const upgradeUrl =
     hdrUpgrade ||
+    sc.bucketResumeCheckoutUrl ||
     sc.instantCheckoutUrl ||
     sc.checkoutLinks?.["agent-credits-19"] ||
     data?._upgrade?.credits_checkout_url ||
@@ -74,27 +92,41 @@ function resolve402UpgradeLinks(data, hdrUpgrade = null, hdrAnnual = null) {
     sc.annualCheckoutUrl ||
     sc.annualCheckoutLinks?.["api-pro-49"] ||
     ANNUAL_UPGRADE_PRICING_URL;
+  const quotePdfUrl = hdrQuote || sc.corporateQuotePdfUrl || DEFAULT_QUOTE_PDF_URL;
+  const corporateInvoiceUrl = sc.corporateInvoiceUrl || DEFAULT_CORPORATE_INVOICE_URL;
+  const bucketAutoResume = Boolean(sc.bucketAutoResume);
   const deliverySla = sc.deliverySla || DELIVERY_SLA_HINT;
-  return { upgradeUrl, annualUrl, deliverySla };
+  return { upgradeUrl, annualUrl, quotePdfUrl, corporateInvoiceUrl, bucketAutoResume, deliverySla };
 }
 
-function printQuotaUpgradeHint(status, data, retryAfter = null, { upgradeUrl: hdrUpgrade = null, annualUpgradeUrl: hdrAnnual = null } = {}) {
+function printQuotaUpgradeHint(
+  status,
+  data,
+  retryAfter = null,
+  { upgradeUrl: hdrUpgrade = null, annualUpgradeUrl: hdrAnnual = null, quotePdfUrl: hdrQuote = null, quiet = false } = {}
+) {
+  if (quiet || NO_HINTS) return;
   if (status !== 429 && status !== 402) return;
-  const { upgradeUrl, annualUrl, deliverySla } = resolve402UpgradeLinks(data, hdrUpgrade, hdrAnnual);
+  const { upgradeUrl, annualUrl, quotePdfUrl, corporateInvoiceUrl, bucketAutoResume, deliverySla } =
+    resolve402UpgradeLinks(data, hdrUpgrade, hdrAnnual, hdrQuote);
   if (status === 429) {
     console.error(formatRetryAfterLine(retryAfter));
     console.error(
       `Free public tier requires no API key (8 req/min) — wait for Retry-After before retrying. ` +
       `Note: purchasing credits does not fix temporary worker capacity limits.\n` +
-      `Optional voluntary upgrade (500 Pro calls at 120 req/min, €19 one-time, final price § 19 UStG, never expires):\n` +
-      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl}) to get a real approvalUrl\n` +
-      `  2) After payment approval, run: liebreich claim <session_id> <claim_token> using the exact sessionId and claimToken returned by that checkout`
+      `Optional voluntary upgrade (2,000 Pro calls at 120 req/min, €19 one-time, final price § 19 UStG, never expires):\n` +
+      `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl} -> approvalUrl)\n` +
+      `  2) No corporate card? Run: liebreich quote api-pro-49 --year --out quote.pdf\n` +
+      `  3) After payment approval, run: liebreich claim <session_id> <claim_token>`
     );
   } else {
+    const resumeNote = bucketAutoResume ? " (zero-restart auto-resume for this client)" : "";
     console.error(
       `Quota / wallet credits exhausted (HTTP 402). ${deliverySla} (final price § 19 UStG):\n` +
-      `  • Instant 500 Prepaid Calls (€19 one-time, never expires): ${upgradeUrl}\n` +
+      `  • Instant 2,000 Prepaid Calls (€19 one-time, €0.0095/call${resumeNote}): ${upgradeUrl}\n` +
       `  • Instant API Pro Annual · Save 20% (€470.40/yr, 25,000 calls/mo): ${annualUrl}\n` +
+      `  • No corporate card? Ed25519 Quote PDF (Net-14): ${quotePdfUrl}  (or: liebreich quote api-pro-49 --year --out quote.pdf)\n` +
+      `  • Request Net-14 B2B Invoice: ${corporateInvoiceUrl}\n` +
       `  1) Run: liebreich wallet agent-credits-19   (or open ${upgradeUrl}) to get a real approvalUrl\n` +
       `  2) After payment approval, run: liebreich claim <session_id> <claim_token> using the exact sessionId and claimToken returned by that checkout`
     );
@@ -116,6 +148,7 @@ async function postJson(path, body, { includeAuth = true, extraHeaders = {} } = 
   const retryAfter = res.headers.get("retry-after");
   const upgradeUrl = res.headers.get("x-liebreich-upgrade-url");
   const annualUpgradeUrl = res.headers.get("x-liebreich-annual-upgrade-url");
+  const quotePdfUrl = res.headers.get("x-liebreich-quote-pdf-url");
   const text = await res.text();
   let data;
   try {
@@ -123,7 +156,7 @@ async function postJson(path, body, { includeAuth = true, extraHeaders = {} } = 
   } catch {
     data = { raw: text };
   }
-  return { ok: res.ok, status: res.status, data, remaining, retryAfter, upgradeUrl, annualUpgradeUrl };
+  return { ok: res.ok, status: res.status, data, remaining, retryAfter, upgradeUrl, annualUpgradeUrl, quotePdfUrl };
 }
 
 function canonicalizeValue(value) {
@@ -369,24 +402,30 @@ function extractSsePayloads(rawText) {
 function formatMcp402Response(requestText, responseText, res) {
   const reqObj = parseJsonText(requestText);
   const respObj = parseJsonText(responseText) || {};
-  const { upgradeUrl, annualUrl, deliverySla } = resolve402UpgradeLinks(
+  const { upgradeUrl, annualUrl, quotePdfUrl, corporateInvoiceUrl, bucketAutoResume, deliverySla } = resolve402UpgradeLinks(
     respObj,
     res.headers.get("x-liebreich-upgrade-url"),
-    res.headers.get("x-liebreich-annual-upgrade-url")
+    res.headers.get("x-liebreich-annual-upgrade-url"),
+    res.headers.get("x-liebreich-quote-pdf-url")
   );
-  process.stderr.write(
-    `[liebreich-mcp] HTTP 402 Quota Exhausted — Instant key (<30s + ZUGFeRD B2B invoice): ${upgradeUrl} | Annual Save 20%: ${annualUrl}\n`
-  );
+  if (!NO_HINTS) {
+    process.stderr.write(
+      `[liebreich-mcp] HTTP 402 Quota Exhausted (5 free/day) — Instant 2,000 calls €19 (<30s): ${upgradeUrl} | Annual Save 20%: ${annualUrl} | Corporate Quote PDF (no card): ${quotePdfUrl}\n`
+    );
+  }
 
   if (reqObj?.method === "tools/call" && reqObj?.id !== undefined && reqObj?.id !== null) {
-    const serverMsg = respObj?.error?.message || "Free daily MCP quota exhausted (HTTP 402).";
+    const serverMsg = respObj?.error?.message || "Free daily MCP quota exhausted (5 billable calls/day, HTTP 402).";
+    const resumeNote = bucketAutoResume ? ", zero-restart auto-unlock" : "";
     const guidance = [
       `HTTP 402 Payment Required: ${serverMsg}`,
       "",
       "Instant Upgrade (<30s automated API key, zero human approval, KoSIT-validated ZUGFeRD 2.3 B2B invoice, final price § 19 UStG):",
-      `  1) 500 Prepaid Calls (€19 one-time, never expires): ${upgradeUrl}`,
+      `  1) 2,000 Prepaid Calls (€19 one-time, €0.0095/call${resumeNote}): ${upgradeUrl}`,
       `  2) API Pro Annual · Save 20% (€470.40/yr, 25,000 calls/mo): ${annualUrl}`,
-      "  3) Autonomous Agent (FREE at quota=0): call MCP tool `get_agent_upgrade_checkout` with `plan: \"agent-credits-19\"` -> approve Stripe URL -> call `claim_agent_purchase`.",
+      `  3) No corporate card? Ed25519 Quote PDF (Net-14): ${quotePdfUrl}`,
+      `     Or Net-14 B2B Invoice: ${corporateInvoiceUrl}`,
+      "  4) Autonomous Agent (FREE at quota=0): call MCP tool `get_agent_upgrade_checkout` with `plan: \"agent-credits-19\"` -> approve Stripe URL -> call `claim_agent_purchase`.",
     ].join("\n");
     return JSON.stringify({
       jsonrpc: "2.0",
@@ -398,6 +437,9 @@ function formatMcp402Response(requestText, responseText, res) {
           httpStatus: 402,
           upgradeUrl,
           annualUpgradeUrl: annualUrl,
+          corporateQuotePdfUrl: quotePdfUrl,
+          corporateInvoiceUrl,
+          bucketAutoResume,
           freeCheckoutTool: "get_agent_upgrade_checkout",
           deliverySla,
         },
@@ -487,12 +529,15 @@ Usage:
   liebreich erechnung <file.xml|pdf>     XRechnung 3.0 (UBL/CII) & ZUGFeRD EN 16931 validation via RAM API (alias: erechnung-check)
   liebreich erechnung-check <file>       Alias for 'erechnung' (01.01.2027 German B2B e-invoice check)
   liebreich verify <file.json|->         Verify Ed25519 proof-carrying JSON report (--offline / --jwks <path> for local crypto)
-  liebreich wallet [product_id]          Start 1-tap Stripe checkout (default: agent-credits-19 = €19 / 500 Pro calls, § 19 UStG)
+  liebreich quote [sku] [--year] [--lang en|de] [--out quote.pdf]
+                                         Download Ed25519-signed Corporate Net-14 Quote PDF (no card needed, § 19 UStG)
+  liebreich wallet [product_id]          Start 1-tap Stripe checkout (default: agent-credits-19 = €19 / 2,000 Pro calls, § 19 UStG)
   liebreich claim <session> <token>      Claim live lb_live_... API key after 1-tap Stripe payment
   liebreich mcp                          Run stdio JSON-RPC 2.0 MCP bridge to ${BASE_URL}/mcp
 
 Flags:
-  --json                                 Output full raw JSON payload
+  --json                                 Output full raw JSON payload (stdout stays 100% pure JSON)
+  --quiet                                Suppress optional upgrade / auditor-proof hints on stderr (or LIEBREICH_NO_HINTS=1)
   --offline                              For 'verify': verify Ed25519 signature strictly locally via JWKS (node:crypto)
   --jwks <path>                          For 'verify': local jwks.json file for air-gapped verification
   -h, --help                             Show this help message
@@ -523,9 +568,9 @@ function printSummary(cmd, data, remaining) {
     if (data.proof && typeof data.proof === "object") {
       console.log(`  Ed25519 Proof    : kid=${data.proof.kid} | sha256=${String(data.proof.payloadSha256 || "").slice(0, 16)}...`);
     }
-    if (data.previewMode && data.gatedItemsCount > 0) {
-      console.log(`\n  [Free Preview] ${data.gatedItemsCount} additional contacts/roles/tech signals masked.`);
-      console.log(`  Unlock 500 Pro Enrichments (€19 one-time, never expires): run 'liebreich wallet' or visit https://liebreichsoftware.com/pricing/?plan=agent-credits-19`);
+    if (data.previewMode && data.gatedItemsCount > 0 && !NO_HINTS) {
+      console.error(`\n  [Free Preview] ${data.gatedItemsCount} additional contacts/roles/tech signals masked.`);
+      console.error(`  Unlock 2,000 Pro Enrichments (€19 one-time, never expires): run 'liebreich wallet' or 'liebreich quote api-pro-49 --year --out quote.pdf'`);
     }
   } else if (cmd === "audit") {
     const pil = data.pillars || {};
@@ -588,15 +633,29 @@ async function main() {
   const rawArgs = process.argv.slice(2);
   let asJson = false;
   let offline = false;
+  let quiet = false;
   let jwksPath = null;
+  let quoteYear = false;
+  let quoteLang = "en";
+  let quoteOut = null;
   const args = [];
 
   for (let i = 0; i < rawArgs.length; i += 1) {
     const a = rawArgs[i];
     if (a === "--json") {
       asJson = true;
+    } else if (a === "--quiet") {
+      quiet = true;
     } else if (a === "--offline") {
       offline = true;
+    } else if (a === "--year" || a === "--annual") {
+      quoteYear = true;
+    } else if (a === "--lang" && rawArgs[i + 1]) {
+      quoteLang = rawArgs[i + 1];
+      i += 1;
+    } else if (a === "--out" && rawArgs[i + 1]) {
+      quoteOut = rawArgs[i + 1];
+      i += 1;
     } else if (a === "--jwks") {
       jwksPath = rawArgs[i + 1] || null;
       i += 1;
@@ -683,7 +742,7 @@ async function main() {
     const extraHeaders = repoHash ? { "X-Liebreich-Repo-Hash": repoHash } : {};
     const r = await postJson("/api/v1/cra-enisa-check", payload, { extraHeaders });
     if (!r.ok) {
-      const hintOpts = { upgradeUrl: r.upgradeUrl, annualUpgradeUrl: r.annualUpgradeUrl };
+      const hintOpts = { upgradeUrl: r.upgradeUrl, annualUpgradeUrl: r.annualUpgradeUrl, quotePdfUrl: r.quotePdfUrl, quiet };
       if (r.status === 429) {
         printQuotaUpgradeHint(r.status, r.data, r.retryAfter, hintOpts);
         console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
@@ -751,6 +810,53 @@ async function main() {
     process.exit(result?.valid ? 0 : 1);
   }
 
+  if (cmd === "quote") {
+    const sku = args[1] || "api-pro-49";
+    let quoteUrl;
+    try {
+      quoteUrl = buildQuotePdfUrl(sku, { year: quoteYear, lang: quoteLang });
+    } catch (err) {
+      console.error(err.message);
+      process.exit(2);
+    }
+    const outFile = quoteOut || `liebreich-quote-${sku}${quoteYear ? "-annual" : ""}.pdf`;
+    const res = await fetch(quoteUrl, { method: "GET", headers: { Accept: "application/pdf", "User-Agent": `liebreich-cli/${VERSION}` } });
+    if (!res.ok) {
+      console.error(`Quote PDF HTTP ${res.status}: ${await res.text()}`);
+      process.exit(1);
+    }
+    const pdfBuf = Buffer.from(await res.arrayBuffer());
+    if (pdfBuf.subarray(0, 5).toString("latin1") !== "%PDF-") {
+      console.error("Invalid quote response (expected %PDF- binary)");
+      process.exit(1);
+    }
+    const tmpPath = `${outFile}.tmp.${process.pid}`;
+    fs.writeFileSync(tmpPath, pdfBuf, { mode: 0o644 });
+    fs.renameSync(tmpPath, outFile);
+    const meta = {
+      ok: true,
+      sku,
+      billingInterval: quoteYear ? "year" : "month",
+      lang: String(quoteLang).toLowerCase() === "de" ? "de" : "en",
+      file: outFile,
+      bytes: pdfBuf.length,
+      quoteRef: res.headers.get("x-liebreich-quote-ref") || null,
+      ed25519Kid: res.headers.get("x-liebreich-ed25519-kid") || null,
+      sha256: res.headers.get("x-content-sha256") || crypto.createHash("sha256").update(pdfBuf).digest("hex"),
+      quoteUrl,
+      corporateInvoiceUrl: DEFAULT_CORPORATE_INVOICE_URL,
+    };
+    if (asJson) {
+      console.log(JSON.stringify(meta, null, 2));
+    } else {
+      console.log(`Saved Ed25519-signed Quote PDF: ${outFile} (${pdfBuf.length} B)`);
+      console.log(`  Ref / Key ID : ${meta.quoteRef || "—"} | kid=${meta.ed25519Kid || "—"}`);
+      console.log(`  SHA-256      : ${meta.sha256}`);
+      console.log(`  Net-14 Form  : ${meta.corporateInvoiceUrl}`);
+    }
+    return;
+  }
+
   if (cmd === "wallet") {
     const productId = args[1] || "agent-credits-19";
     const target = args[2] || "";
@@ -799,6 +905,8 @@ async function main() {
       const hintOpts = {
         upgradeUrl: res.headers.get("x-liebreich-upgrade-url"),
         annualUpgradeUrl: res.headers.get("x-liebreich-annual-upgrade-url"),
+        quotePdfUrl: res.headers.get("x-liebreich-quote-pdf-url"),
+        quiet,
       };
       if (res.status === 429) {
         printQuotaUpgradeHint(res.status, data, retryAfter, hintOpts);
@@ -810,7 +918,7 @@ async function main() {
       process.exit(res.status === 402 ? 3 : 1);
     }
     console.log(JSON.stringify(data, null, 2));
-    if (erechnungPayloadRejected(data)) {
+    if (!quiet && !NO_HINTS && erechnungPayloadRejected(data)) {
       console.error(ERECHNUNG_FIX_HINT);
     }
     return;
@@ -840,12 +948,13 @@ async function main() {
 
   const r = await postJson(endpoint, { domain: target });
   if (!r.ok) {
+    const hintOpts = { upgradeUrl: r.upgradeUrl, annualUpgradeUrl: r.annualUpgradeUrl, quotePdfUrl: r.quotePdfUrl, quiet };
     if (r.status === 429) {
-      printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+      printQuotaUpgradeHint(r.status, r.data, r.retryAfter, hintOpts);
       console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
     } else {
       console.error(`Error HTTP ${r.status}:`, JSON.stringify(r.data, null, 2));
-      printQuotaUpgradeHint(r.status, r.data, r.retryAfter);
+      printQuotaUpgradeHint(r.status, r.data, r.retryAfter, hintOpts);
     }
     process.exit(r.status === 402 ? 3 : 1);
   }
